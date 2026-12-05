@@ -1,3 +1,10 @@
+## Unreleased — 2026-12-05
+
+- Add compact amber elevated-threat/red aggro indicators beside the five party
+  health rows, independent of the tank display. Preserve clicks and side icons.
+- Add isolated preview examples and failure/lifecycle regression coverage.
+- Current-client API and native acceptance explicitly deferred by the owner.
+
 ## Unreleased - 2026-11-27
 
 - Stop range polling immediately while loading or previewing, including when an optional aura display error interrupts driver teardown. Resume through normal world entry or preview exit without hiding the original error.

@@ -1,3 +1,16 @@
+## Healer party threat indicators (December 5, 2026)
+
+A slim rail in the existing gap immediately left of each player/party health bar
+shows amber for native elevated threat (state 1), red for either native tanking
+state (2/3), and nothing for state 0 or unavailable data. This is independent of
+the optional enemy tank stack and your selected target. It indicates aggro, not
+a prediction of every incoming attack. Buff buttons, class strips and click
+healing remain in place. Preview includes fictional amber/red examples.
+
+Current-client API review is explicitly deferred by the owner until after the
+DEV test installation. Retained native contracts and mocks do not establish
+current live rendering, threat accuracy or combat/taint acceptance.
+
 ## Current runtime policy â€” 2026-10-31
 
 Owner policy supersedes earlier runtime version and package-verification gates:

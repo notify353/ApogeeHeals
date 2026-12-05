@@ -33,7 +33,7 @@ function R.Start()
     local driver = CreateFrame("Frame")
     R.driver = driver
     for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED",
-        "ROLE_CHANGED_INFORM",
+        "ROLE_CHANGED_INFORM", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE",
         "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER",
         "UNIT_DISPLAYPOWER", "UNIT_FLAGS", "UNIT_CONNECTION", "UNIT_NAME_UPDATE",
         "UNIT_LEVEL", "PLAYER_TARGET_CHANGED", "UNIT_FACTION", "UNIT_TARGET",
@@ -47,6 +47,12 @@ function R.Start()
         "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "GET_ITEM_INFO_RECEIVED",
         "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ROLES_ASSIGNED" }) do driver:RegisterEvent(event) end
     driver:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
+        if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
+            -- A threat-list event can name an enemy. Reread the five fixed party
+            -- tokens only; do not interpret the event's possibly restricted unit.
+            A.View.RefreshPartyThreat()
+            return
+        end
         if event:match("^UNIT_") then
             if not A.Access.Readable(unit) then return end
             if unit ~= "player" and unit ~= "party1" and unit ~= "party2"
@@ -86,6 +92,7 @@ function R.Start()
             A.View.RefreshHotActivity()
             A.View.RefreshPartyActions()
             for _, row in ipairs(A.View.rows) do
+                A.View.ClearPartyThreat(row)
                 A.Drinking.Clear(row); row.leader:Hide(); row.roleIcon:Hide()
                 A.IncomingHeals.Clear(row.incoming)
             end

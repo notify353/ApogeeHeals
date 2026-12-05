@@ -1,3 +1,30 @@
+## Healer party threat prototype — 2026-12-05; API review deferred
+
+Owner explicitly authorized implementing and installing DEV before refreshing
+and reviewing the current client export. The central live freshness check fails
+because the installed build differs; no authority baseline is advanced.
+
+Historical Forever16001 CompactUnitFrame uses UnitThreatSituation(displayedUnit)
+for party/raid members, with no selected-enemy argument. The retained declaration
+marks the result potentially restricted. This prototype passes it directly to
+precreated StatusBar:SetValue sinks; Lua never calculates, compares, formats,
+caches or reads back restricted results. A dark rail and amber 0–1 layer are
+overlaid by a red 1–2 layer: native clamping displays state 1 amber and 2/3 red.
+These are discrete indicators, never percentages or a damage prediction. Public
+nil/invalid state, missing APIs and failed queries/sinks clear the presentation.
+
+UNIT_THREAT_SITUATION_UPDATE and UNIT_THREAT_LIST_UPDATE reread only the five
+fixed party tokens; event unit values are not inspected. General party refresh
+handles roster/death/connection changes; world exit and preview clear/suspend
+live queries. No polling, protected layout writes, new settings or click actions.
+Artwork stays in the existing left gutter and outside health-range fading.
+
+Regression coverage checks states, secret sink passthrough, failure cleanup,
+combat geometry/recipient stability, world lifecycle, preview and absent API.
+Full offline source/generated checks do not establish native range clamping,
+current API availability, live visuals or taint safety. Refresh the actual client
+export and test party aggro gain/loss after installation.
+
 ## Range callback lifecycle sweep - 2026-11-27
 
 Central live Forever 71139/16001 authority reverified with 283 references. The
