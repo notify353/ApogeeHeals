@@ -36,7 +36,7 @@ for class, ranks in pairs(families) do
         assert(button.attributes.unit == "party1" and button.clicks[1] == "LeftButtonUp")
         assert(button.attributes["shift-type1"] == "" and button.attributes["alt-type1"] == "")
         assert(button.point[1] == "TOPRIGHT" and button.point[3] == "TOPLEFT")
-        assert(button.point[4] == -a.Style.sideIconGap)
+        assert(button.point[4] == -(row.leftIndicatorInset or 0) -a.Style.sideIconGap)
         assert(button.buffTimer.text == "" and row.buffReminders[1].texture == 123)
         assert(a.View.rows[1].buffButtons[1].attributes.type1 == "", "Never rez self")
         assert(target.buffButtons[1].attributes.macrotext1:find("@target,exists,help,dead", 1, true))

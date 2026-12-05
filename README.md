@@ -1,3 +1,13 @@
+## Party threat sizing correction — 2026-12-05
+
+Owner reports the initial rail is too small and vertically mis-scaled. Enlarge
+its colored width from 1.5 to 5 logical units (3 to 10 pixels at default scale)
+and align its top/bottom with the complete health-and-power row. Both live and
+preview share the same row geometry and inherited scale. Reserve eight logical
+units before food/buff/resurrection icons, including dynamic catalog placement;
+click recipients, row dimensions and threat semantics are unchanged. Current
+API review remains explicitly deferred; visual acceptance awaits another reload.
+
 ## Healer party threat indicators (December 5, 2026)
 
 A slim rail in the existing gap immediately left of each player/party health bar

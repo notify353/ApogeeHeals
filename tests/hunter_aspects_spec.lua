@@ -27,7 +27,7 @@ for index, button in ipairs(row.auraButtons) do
     assert(button.attributes.type1 == "spell" and button.attributes["shift-type1"] == "")
     assert(button.attributes.useOnKeyDown == false and button.clicks[1] == "LeftButtonUp")
     assert(button.width == a.Style.sideIconSize and button.height == a.Style.sideIconSize)
-    assert(button.point[4] == -a.Style.sideIconGap - (index-1)*(a.Style.sideIconSize+a.Style.sideIconGap))
+    assert(button.point[4] == -(row.leftIndicatorInset or 0) -a.Style.sideIconGap - (index-1)*(a.Style.sideIconSize+a.Style.sideIconGap))
     assert(button.driver == "[combat] hide; show" and not button.scripts.OnClick)
 end
 for index=2,5 do assert(not a.View.rows[index].auraButtons) end

@@ -27,7 +27,7 @@ for _,unit in ipairs({"player","party1","target"}) do
         row.buffStrip.scripts.OnClick(nil,"LeftButton",false)
         assert(not offered(row,"might") and offered(row,"wisdom"), "Manual alternatives must not offer a protected same-family replacement")
         local first=row.blessingButtons[1]
-        assert(first.point[4]==-a.Style.sideIconGap, "Filtered options must not leave a gap")
+        assert(first.point[4]==-(row.leftIndicatorInset or 0)-a.Style.sideIconGap, "Filtered options must not leave a gap")
         row.buffStrip.scripts.OnClick(nil,"LeftButton",false)
         aura.sourceUnit=m.Secret();a.Buffs.Refresh();assert(not offered(row,"might"))
         aura.sourceUnit=nil;a.Buffs.Refresh();assert(not offered(row,"might"))

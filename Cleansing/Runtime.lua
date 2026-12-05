@@ -122,7 +122,7 @@ local function createFixed(row)
     if row.unit == "player" or row.unit:match("^party%d$") then
         row.leftSupportSlots = 1
         row.drinkIcon:ClearAllPoints()
-        row.drinkIcon:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -gap, A.Style.sideIconY)
+        row.drinkIcon:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -gap - (row.leftIndicatorInset or 0), A.Style.sideIconY)
     end
     -- Movement is a fixed, learned Freedom action, not an aura detector. The
     -- native friendly-debuff filters do not expose roots/snares as a category.

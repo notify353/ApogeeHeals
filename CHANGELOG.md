@@ -1,3 +1,13 @@
+## Party threat sizing correction — 2026-12-05
+
+Owner reports the initial rail is too small and vertically mis-scaled. Enlarge
+its colored width from 1.5 to 5 logical units (3 to 10 pixels at default scale)
+and align its top/bottom with the complete health-and-power row. Both live and
+preview share the same row geometry and inherited scale. Reserve eight logical
+units before food/buff/resurrection icons, including dynamic catalog placement;
+click recipients, row dimensions and threat semantics are unchanged. Current
+API review remains explicitly deferred; visual acceptance awaits another reload.
+
 ## Unreleased — 2026-12-05
 
 - Add compact amber elevated-threat/red aggro indicators beside the five party

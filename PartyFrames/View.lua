@@ -160,11 +160,12 @@ end
 -- clamping makes state 1 amber and states 2/3 red, including opaque values.
 local function createPartyThreat(row)
     row.partyThreat = {}
+    row.leftIndicatorInset = S.partyThreatInset
     local function layer(width, height, offset, minimum, maximum, color)
         local index = #row.partyThreat + 1
         local rail = CreateFrame("StatusBar", nil, row)
         rail:SetSize(width, height)
-        rail:SetPoint("RIGHT", row.health, "LEFT", offset, 0)
+        rail:SetPoint("TOPRIGHT", row, "TOPLEFT", offset, 0)
         rail:SetFrameLevel(row.health:GetFrameLevel() + index + 1)
         rail:EnableMouse(false)
         rail:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
@@ -173,10 +174,11 @@ local function createPartyThreat(row)
         rail:SetValue(0)
         row.partyThreat[index] = rail
     end
-    -- Fit inside the existing two-unit gutter: no icon or click-area movement.
-    layer(2, S.healthHeight - 2, 0, 0, 1, {0.035, 0.045, 0.06, 1})
-    layer(1.5, S.healthHeight - 3, -0.25, 0, 1, {1, 0.67, 0.14, 1})
-    layer(1.5, S.healthHeight - 3, -0.25, 1, 2, {0.96, 0.22, 0.25, 1})
+    -- Share the row's full height and scale, including its power strip. The
+    -- dedicated gutter keeps the wider rail separate from all support icons.
+    layer(S.partyThreatWidth + 1, S.clusterHeight, -2, 0, 1, {0.035, 0.045, 0.06, 1})
+    layer(S.partyThreatWidth, S.clusterHeight, -2.5, 0, 1, {1, 0.67, 0.14, 1})
+    layer(S.partyThreatWidth, S.clusterHeight, -2.5, 1, 2, {0.96, 0.22, 0.25, 1})
 end
 function V.ClearPartyThreat(row)
     for _, rail in ipairs(row.partyThreat or {}) do
@@ -397,7 +399,7 @@ local function buildRow(row, preview, first, width)
     row.drinkIcon:SetPoint("TOPLEFT", row.health, "TOPRIGHT", S.sideIconGap, A.Style.sideIconY)
     if preview and A.__ApogeeClient ~= "classic-era" then
         row.drinkIcon:ClearAllPoints()
-        row.drinkIcon:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -S.sideIconGap, A.Style.sideIconY)
+        row.drinkIcon:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -S.sideIconGap - (row.leftIndicatorInset or 0), A.Style.sideIconY)
     end
     row.drinkIcon:EnableMouse(false)
     local drinkBackground = row.drinkIcon:CreateTexture(nil, "BACKGROUND")

@@ -32,8 +32,19 @@ local row = rows[2]
 local anchor, recipient, hit = row.point, row.attributes.unit, row.hitRectInsets
 for _, rail in ipairs(row.partyThreat) do
     assert(rail.parent == row and rail.mouse == false, "not faded by health range or interactive")
-    assert(rail.width <= a.Style.sideIconGap, "fits the existing icon gutter")
+    assert(rail.height == row.height and rail.point[1] == "TOPRIGHT"
+        and rail.point[2] == row and rail.point[3] == "TOPLEFT" and rail.point[5] == 0,
+        "rail shares the full health/power row height, top edge and inherited scale")
+    assert(rail.width >= 5, "colored rail is at least ten screen pixels at default scale")
 end
+local leftEdge = -2 - row.partyThreat[1].width
+if row.drinkIcon.point[1] == "TOPRIGHT" then
+    assert(row.drinkIcon.point[4] <= leftEdge - a.Style.sideIconGap, "drink icon clears wider rail")
+end
+for _, button in ipairs(row.buffButtons) do
+    assert(button.point[4] <= leftEdge - a.Style.sideIconGap, "buff/resurrection buttons clear rail")
+end
+assert(not view.target.leftIndicatorInset, "target icon layout remains independent")
 -- Threat can appear before the healer enters combat; events must also work in combat.
 m.combat = true; m.Event("PLAYER_REGEN_DISABLED"); m.Flush()
 statuses.party1 = 3
