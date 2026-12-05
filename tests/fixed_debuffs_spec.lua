@@ -114,11 +114,11 @@ for class, expected in pairs(cases) do
         assert(count==4, "only the four cleanse categories get aura icons")
         if row.unit ~= "target" then
             assert(row.drinkIcon.point[1]=="TOPRIGHT" and row.drinkIcon.point[3]=="TOPLEFT")
-            assert(row.drinkIcon.point[4]==-a.Style.sideIconGap and row.leftSupportSlots==1)
+            assert(row.drinkIcon.point[4]==-(row.leftIndicatorInset or 0)-a.Style.sideIconGap and row.leftSupportSlots==1)
             for i,button in ipairs(row.buffButtons) do
-                assert(button.point[4]==-a.Style.sideIconGap-i*(a.Style.sideIconSize+a.Style.sideIconGap))
+                assert(button.point[4]==-(row.leftIndicatorInset or 0)-a.Style.sideIconGap-i*(a.Style.sideIconSize+a.Style.sideIconGap))
             end
-            assert(row.rebirthButton == nil or row.rebirthButton.point[4]==-a.Style.sideIconGap-2*(a.Style.sideIconSize+a.Style.sideIconGap))
+            assert(row.rebirthButton == nil or row.rebirthButton.point[4]==-(row.leftIndicatorInset or 0)-a.Style.sideIconGap-2*(a.Style.sideIconSize+a.Style.sideIconGap))
         else assert(not row.leftSupportSlots) end
         local freedom=assert(row.freedomButton)
         assert(freedom.parent==row.fixedDebuffGate and freedom.point[4]==4*(a.Style.sideIconSize+a.Style.sideIconGap))
@@ -295,9 +295,9 @@ local fm,fa=fixture("PALADIN")
 for _,row in ipairs(fa.View.supportRows) do
     fa.Buffs.PaintBlessings(row, {{id=19740,icon=135906}}, 0)
     local offset=row.unit=="target" and 0 or 1
-    assert(row.blessingButtons[1].point[4]==-fa.Style.sideIconGap-offset*(fa.Style.sideIconSize+fa.Style.sideIconGap))
+    assert(row.blessingButtons[1].point[4]==-(row.leftIndicatorInset or 0)-fa.Style.sideIconGap-offset*(fa.Style.sideIconSize+fa.Style.sideIconGap))
     fa.Buffs.PaintBlessings(row, {{id=19740,icon=135906}}, 2)
-    assert(row.blessingButtons[1].point[4]==-fa.Style.sideIconGap-(offset+2)*(fa.Style.sideIconSize+fa.Style.sideIconGap))
+    assert(row.blessingButtons[1].point[4]==-(row.leftIndicatorInset or 0)-fa.Style.sideIconGap-(offset+2)*(fa.Style.sideIconSize+fa.Style.sideIconGap))
 end
 local function freedomBound(id)
     for _,row in ipairs(fa.View.supportRows) do

@@ -32,6 +32,9 @@ local function render(time)
         end
         row.incoming.bar:SetValue(incoming)
         row.drinkIcon:SetShown(sample.drinking == true and time >= 5 and time < 10 and power < 90)
+        -- Fictional examples only; live threat never reads the preview samples.
+        A.View.PaintPartyThreat(row, time >= 3 and time < 10
+            and (index == 2 and 3 or index == 4 and 1 or 0) or 0)
         row.rangeStatus:Hide(); row.health:SetAlpha(1)
         row:SetAlpha(1); row.name:Show(); row.level:Show(); row.status:SetText("")
         -- Demonstration only: no live range API or synthetic state in live frames.

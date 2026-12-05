@@ -154,6 +154,64 @@ function V.PaintRole(row, role)
     if atlas then row.roleIcon:SetAtlas(atlas, false) end
     row.roleIcon:SetShown(atlas ~= nil and atlas ~= false)
 end
+-- Independent healer cue: the native party-unit query selects the highest
+-- threat situation across enemies, without following the healer's target.
+-- Layered native bars encode discrete states, not a threat percentage. Native
+-- clamping makes state 1 amber and states 2/3 red, including opaque values.
+local function createPartyThreat(row)
+    row.partyThreat = {}
+    row.leftIndicatorInset = S.partyThreatInset
+    local function layer(width, height, offset, minimum, maximum, color)
+        local index = #row.partyThreat + 1
+        local rail = CreateFrame("StatusBar", nil, row)
+        rail:SetSize(width, height)
+        rail:SetPoint("TOPRIGHT", row, "TOPLEFT", offset, 0)
+        rail:SetFrameLevel(row.health:GetFrameLevel() + index + 1)
+        rail:EnableMouse(false)
+        rail:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        rail:SetStatusBarColor(unpack(color))
+        rail:SetMinMaxValues(minimum, maximum)
+        rail:SetValue(0)
+        row.partyThreat[index] = rail
+    end
+    -- Share the row's full height and scale, including its power strip. The
+    -- dedicated gutter keeps the wider rail separate from all support icons.
+    layer(S.partyThreatWidth + 1, S.clusterHeight, -2, 0, 1, {0.035, 0.045, 0.06, 1})
+    layer(S.partyThreatWidth, S.clusterHeight, -2.5, 0, 1, {1, 0.67, 0.14, 1})
+    layer(S.partyThreatWidth, S.clusterHeight, -2.5, 1, 2, {0.96, 0.22, 0.25, 1})
+end
+function V.ClearPartyThreat(row)
+    for _, rail in ipairs(row.partyThreat or {}) do
+        -- A failed value sink must not leave stale artwork or block other rows.
+        pcall(rail.SetAlpha, rail, 0)
+        pcall(rail.SetValue, rail, 0)
+    end
+end
+function V.PaintPartyThreat(row, status)
+    if not row.partyThreat then return end
+    if A.Access.Readable(status) and (type(status) ~= "number"
+        or status ~= status or status < 0 or status > 3 or status % 1 ~= 0) then
+        V.ClearPartyThreat(row); return
+    end
+    local ok = pcall(function()
+        -- Never compare, format, cache or read back a restricted threat value.
+        for _, rail in ipairs(row.partyThreat) do rail:SetValue(status); rail:SetAlpha(1) end
+    end)
+    if not ok then V.ClearPartyThreat(row) end
+end
+function V.RefreshPartyThreat()
+    for _, row in ipairs(V.rows or {}) do
+        local status
+        if not A.Runtime.suspended and not V.unlocked and type(UnitThreatSituation) == "function"
+            and A.Access.Read(UnitExists, row.unit) ~= false
+            and A.Access.Read(UnitIsConnected, row.unit) ~= false
+            and A.Access.Read(UnitIsDeadOrGhost, row.unit) ~= true then
+            local ok, result = pcall(UnitThreatSituation, row.unit)
+            if ok then status = result end
+        end
+        V.PaintPartyThreat(row, status)
+    end
+end
 local function createDebuffs(row)
     if row.fixedDebuffs then return end
     -- All aura selection, ordering, visibility and updates stay in native code.
@@ -277,6 +335,7 @@ local function refreshRowHots(row)
     for _, container in ipairs(row.hotContainers or {}) do container:UpdateAllAuras() end
 end
 function V.RefreshHotActivity()
+    V.RefreshPartyThreat()
     local enabled = not A.Runtime.suspended and not V.unlocked
     for _, container in ipairs(V.hotContainers or {}) do container:SetEnabled(enabled) end
     A.Cleansing.RefreshActivity()
@@ -309,6 +368,7 @@ local function buildRow(row, preview, first, width)
         row.roleIcon:SetSize(8, 8)
         row.roleIcon:SetPoint("RIGHT", row.health, "RIGHT", -2, 0)
         row.roleIcon:Hide()
+        createPartyThreat(row)
     end
     -- Match the name font so two-digit levels fit the reserved level column.
     row.level = S.Text(row.nameLayer, 6)
@@ -339,7 +399,7 @@ local function buildRow(row, preview, first, width)
     row.drinkIcon:SetPoint("TOPLEFT", row.health, "TOPRIGHT", S.sideIconGap, A.Style.sideIconY)
     if preview and A.__ApogeeClient ~= "classic-era" then
         row.drinkIcon:ClearAllPoints()
-        row.drinkIcon:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -S.sideIconGap, A.Style.sideIconY)
+        row.drinkIcon:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -S.sideIconGap - (row.leftIndicatorInset or 0), A.Style.sideIconY)
     end
     row.drinkIcon:EnableMouse(false)
     local drinkBackground = row.drinkIcon:CreateTexture(nil, "BACKGROUND")
@@ -585,6 +645,7 @@ function V.RefreshTarget(refreshAuras)
     V.RefreshTargetTarget(refreshAuras)
 end
 function V.Refresh()
+    V.RefreshPartyThreat()
     V.RefreshTarget()
     local showIndicators = not InCombatLockdown() and not A.Runtime.suspended
     for _, row in ipairs(V.rows) do

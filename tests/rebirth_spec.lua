@@ -15,7 +15,7 @@ local row, target = a.View.rows[2], a.View.target
 local button = assert(row.rebirthButton)
 assert(not a.View.rows[1].rebirthButton and not a.View.targetTarget.rebirthButton)
 assert(button.parent == row and target.rebirthButton.parent == target)
-assert(button.point[4] == -a.Style.sideIconSize - 2 * a.Style.sideIconGap)
+assert(button.point[4] == -(row.leftIndicatorInset or 0) -a.Style.sideIconSize - 2 * a.Style.sideIconGap)
 assert(button.driver == "hide" and button.attributes.type1 == "")
 for rank, id in ipairs(ranks) do
     learned[id] = true

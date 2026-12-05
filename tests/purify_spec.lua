@@ -45,11 +45,11 @@ for _, options in ipairs({{might=true}, {cleanse=true}, {class="ROGUE"}, {known=
                     end
                 end
             end
-            assert(row.buffOverflow.point[4] == -2 - 4 * (a.Style.sideIconSize + 2))
+            assert(row.buffOverflow.point[4] == -(row.leftIndicatorInset or 0) - 2 - 4 * (a.Style.sideIconSize + 2))
             for index, button in ipairs(row.buffButtons) do
                 assert(button.width == a.Style.sideIconSize and button.height == a.Style.sideIconSize)
                 assert(button.point[1] == "TOPRIGHT" and button.point[3] == "TOPLEFT" and button.point[5] == a.Style.sideIconY)
-                assert(button.point[4] == -2 - (index - 1) * (a.Style.sideIconSize + 2))
+                assert(button.point[4] == -(row.leftIndicatorInset or 0) - 2 - (index - 1) * (a.Style.sideIconSize + 2))
             end
         end
     end

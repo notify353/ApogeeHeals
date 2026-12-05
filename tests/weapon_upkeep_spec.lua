@@ -47,7 +47,7 @@ for _, class in ipairs({"ROGUE", "SHAMAN", "WARLOCK"}) do
     local m, a, row, containers, buttons = setup(class)
     a.WeaponUpkeep.Refresh(row, 3)
     assert(#containers == 2 and #buttons == 2 and row.weaponUpkeep.alpha == 1)
-    assert(row.weaponUpkeep.point[4] == -2 - 3 * 20)
+    assert(row.weaponUpkeep.point[4] == -(row.leftIndicatorInset or 0) - 2 - 3 * 20)
     for i, container in ipairs(containers) do
         assert(container.slot == i - 1 and container.unit == "player" and container.enabled)
         assert(container.point[4] == -(i - 1) * 20 and container.width == 18)
@@ -62,7 +62,7 @@ for _, class in ipairs({"ROGUE", "SHAMAN", "WARLOCK"}) do
     assert(not containers[1].enabled and not containers[2].enabled and #containers == 2)
     m.combat = false
     a.WeaponUpkeep.Refresh(row, 1)
-    assert(row.weaponUpkeep.point[4] == -22 and containers[1].enabled)
+    assert(row.weaponUpkeep.point[4] == -(row.leftIndicatorInset or 0) - 22 and containers[1].enabled)
     for _, unit in ipairs({"party1", "party4", "target", "targettarget"}) do
         a.WeaponUpkeep.Refresh({unit=unit}, 0); a.WeaponUpkeep.Create({unit=unit})
     end

@@ -1,3 +1,65 @@
+## Reviewed Forever API — 2026-12-05
+
+Fresh owner export and executable/product metadata verify Forever71309/16001.
+All283 central references are current;282 are byte-identical to71139 and only
+the generated documentation TOC changed (all643 entries exist). Recognize the
+reviewed build in the informational startup notice; preserve prior reviews,
+future-build warnings and actual capability checks. No gameplay or saved-data
+contract changed. Central evidence owns this review; native acceptance is separate.
+
+## Healer indicator final sweep — 2026-12-05
+
+Owner accepts DEV.4 width, full-row alignment and icon spacing. Review found
+redundant party queries on same-frame threat-event bursts. A dedicated deferred
+refresh now samples current fixed recipients once per burst without triggering
+health/target/aura/buff rebuilds. It stores no threat values or event identities;
+world/preview guards and failed-query recovery remain active. The regression
+reproduced400 queries for80 notifications before the change and verifies one
+five-recipient pass afterward; this is a synthetic workload, not live telemetry.
+Derive the left inset from rail width to keep the accepted geometry consistent.
+
+Focused indicator, queued lifecycle and combat-event tests pass. Visual acceptance
+is scoped to DEV.4. Current-client API review remains explicitly deferred and
+comprehensive native threat/taint acceptance is pending. No appearance, click,
+settings, saved-data or threat-state semantics change in this sweep.
+
+## Party threat sizing correction — 2026-12-05
+
+Owner reports the initial rail is too small and vertically mis-scaled. Enlarge
+its colored width from 1.5 to 5 logical units (3 to 10 pixels at default scale)
+and align its top/bottom with the complete health-and-power row. Both live and
+preview share the same row geometry and inherited scale. Reserve eight logical
+units before food/buff/resurrection icons, including dynamic catalog placement;
+click recipients, row dimensions and threat semantics are unchanged. Current
+API review remains explicitly deferred; visual acceptance awaits another reload.
+
+## Healer party threat prototype — 2026-12-05; API review deferred
+
+Owner explicitly authorized implementing and installing DEV before refreshing
+and reviewing the current client export. The central live freshness check fails
+because the installed build differs; no authority baseline is advanced.
+
+Historical Forever16001 CompactUnitFrame uses UnitThreatSituation(displayedUnit)
+for party/raid members, with no selected-enemy argument. The retained declaration
+marks the result potentially restricted. This prototype passes it directly to
+precreated StatusBar:SetValue sinks; Lua never calculates, compares, formats,
+caches or reads back restricted results. A dark rail and amber 0–1 layer are
+overlaid by a red 1–2 layer: native clamping displays state 1 amber and 2/3 red.
+These are discrete indicators, never percentages or a damage prediction. Public
+nil/invalid state, missing APIs and failed queries/sinks clear the presentation.
+
+UNIT_THREAT_SITUATION_UPDATE and UNIT_THREAT_LIST_UPDATE reread only the five
+fixed party tokens; event unit values are not inspected. General party refresh
+handles roster/death/connection changes; world exit and preview clear/suspend
+live queries. No polling, protected layout writes, new settings or click actions.
+Artwork stays in the existing left gutter and outside health-range fading.
+
+Regression coverage checks states, secret sink passthrough, failure cleanup,
+combat geometry/recipient stability, world lifecycle, preview and absent API.
+Full offline source/generated checks do not establish native range clamping,
+current API availability, live visuals or taint safety. Refresh the actual client
+export and test party aggro gain/loss after installation.
+
 ## Range callback lifecycle sweep - 2026-11-27
 
 Central live Forever 71139/16001 authority reverified with 283 references. The

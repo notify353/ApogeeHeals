@@ -84,7 +84,7 @@ function W.Refresh(row, leftOffset)
     local size, gap = A.Style.sideIconSize, A.Style.sideIconGap
     if holder.leftOffset ~= leftOffset then
         holder:ClearAllPoints()
-        holder:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -gap - leftOffset * (size + gap), A.Style.sideIconY)
+        holder:SetPoint("TOPRIGHT", row.health, "TOPLEFT", -gap - (row.leftIndicatorInset or 0) - leftOffset * (size + gap), A.Style.sideIconY)
         holder.leftOffset = leftOffset
     end
     for _, container in ipairs(holder.containers) do container:SetEnabled(true) end

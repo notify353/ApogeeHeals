@@ -125,6 +125,7 @@ function M.New()
     GetBuildInfo = function() return "1.60.1", "70170", "", 16001 end
     UnitCanAttack = function(_, unit) return m.units[unit] and m.units[unit].hostile == true end
     UnitCanAssist = function(_, unit) return m.units[unit] ~= nil and not m.units[unit].hostile end
+    UnitThreatSituation = nil
     UnitDetailedThreatSituation, UnitThreatLeadSituation, UnitThreatPercentageOfLead, GetRaidTargetIndex, C_NamePlate = nil, nil, nil, nil, nil
     local secrets = setmetatable({}, {__mode = "k"})
     function m.Secret()

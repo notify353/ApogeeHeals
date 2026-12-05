@@ -151,7 +151,7 @@ a.db.buffs[#a.db.buffs+1]={id=700001,enabled=true,party=true}
 a.Buffs.Refresh()
 local row=a.View.rows[1]
 assert(row.buffButtons[1].attributes.spell1==700001)
-assert(row.blessingButtons[1].point[4]==-a.Style.sideIconGap-(a.Style.sideIconSize+a.Style.sideIconGap))
-assert(row.auraButtons[1].point[4]==-a.Style.sideIconGap-2*(a.Style.sideIconSize+a.Style.sideIconGap))
+assert(row.blessingButtons[1].point[4]==-(row.leftIndicatorInset or 0)-a.Style.sideIconGap-(a.Style.sideIconSize+a.Style.sideIconGap))
+assert(row.auraButtons[1].point[4]==-(row.leftIndicatorInset or 0)-a.Style.sideIconGap-2*(a.Style.sideIconSize+a.Style.sideIconGap))
 GetNumShapeshiftForms,GetShapeshiftFormInfo=nil,nil
 print("PASS blessing/aura/upkeep geometry stays separate")

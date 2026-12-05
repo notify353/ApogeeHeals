@@ -1,3 +1,42 @@
+## Healer indicator final sweep — 2026-12-05
+
+Owner accepts DEV.4 width, full-row alignment and icon spacing. Review found
+redundant party queries on same-frame threat-event bursts. A dedicated deferred
+refresh now samples current fixed recipients once per burst without triggering
+health/target/aura/buff rebuilds. It stores no threat values or event identities;
+world/preview guards and failed-query recovery remain active. The regression
+reproduced400 queries for80 notifications before the change and verifies one
+five-recipient pass afterward; this is a synthetic workload, not live telemetry.
+Derive the left inset from rail width to keep the accepted geometry consistent.
+
+Focused indicator, queued lifecycle and combat-event tests pass. Visual acceptance
+is scoped to DEV.4. Current-client API review remains explicitly deferred and
+comprehensive native threat/taint acceptance is pending. No appearance, click,
+settings, saved-data or threat-state semantics change in this sweep.
+
+## Party threat sizing correction — 2026-12-05
+
+Owner reports the initial rail is too small and vertically mis-scaled. Enlarge
+its colored width from 1.5 to 5 logical units (3 to 10 pixels at default scale)
+and align its top/bottom with the complete health-and-power row. Both live and
+preview share the same row geometry and inherited scale. Reserve eight logical
+units before food/buff/resurrection icons, including dynamic catalog placement;
+click recipients, row dimensions and threat semantics are unchanged. Current
+API review remains explicitly deferred; visual acceptance awaits another reload.
+
+## Healer party threat indicators (December 5, 2026)
+
+A slim rail in the existing gap immediately left of each player/party health bar
+shows amber for native elevated threat (state 1), red for either native tanking
+state (2/3), and nothing for state 0 or unavailable data. This is independent of
+the optional enemy tank stack and your selected target. It indicates aggro, not
+a prediction of every incoming attack. Buff buttons, class strips and click
+healing remain in place. Preview includes fictional amber/red examples.
+
+Current-client API review is explicitly deferred by the owner until after the
+DEV test installation. Retained native contracts and mocks do not establish
+current live rendering, threat accuracy or combat/taint acceptance.
+
 ## Current runtime policy â€” 2026-10-31
 
 Owner policy supersedes earlier runtime version and package-verification gates:
