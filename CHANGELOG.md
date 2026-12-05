@@ -1,3 +1,19 @@
+## Healer indicator final sweep — 2026-12-05
+
+Owner accepts DEV.4 width, full-row alignment and icon spacing. Review found
+redundant party queries on same-frame threat-event bursts. A dedicated deferred
+refresh now samples current fixed recipients once per burst without triggering
+health/target/aura/buff rebuilds. It stores no threat values or event identities;
+world/preview guards and failed-query recovery remain active. The regression
+reproduced400 queries for80 notifications before the change and verifies one
+five-recipient pass afterward; this is a synthetic workload, not live telemetry.
+Derive the left inset from rail width to keep the accepted geometry consistent.
+
+Focused indicator, queued lifecycle and combat-event tests pass. Visual acceptance
+is scoped to DEV.4. Current-client API review remains explicitly deferred and
+comprehensive native threat/taint acceptance is pending. No appearance, click,
+settings, saved-data or threat-state semantics change in this sweep.
+
 ## Party threat sizing correction — 2026-12-05
 
 Owner reports the initial rail is too small and vertically mis-scaled. Enlarge

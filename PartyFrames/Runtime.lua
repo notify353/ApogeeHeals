@@ -10,6 +10,16 @@ function R.Request()
         A.View.Refresh(); A.Buffs.Refresh(); A.Cleansing.Refresh()
     end)
 end
+function R.RequestPartyThreat()
+    if R.suspended or A.View.unlocked or R.partyThreatPending then return end
+    R.partyThreatPending = true
+    C_Timer.After(0, function()
+        R.partyThreatPending = false
+        -- Read fresh fixed recipients at dispatch, never cache threat values or
+        -- event units. The view also checks world/preview state before reading.
+        A.View.RefreshPartyThreat()
+    end)
+end
 function R.RangePolling()
     if not R.driver then return end
     R.driver:SetScript("OnUpdate", nil)
@@ -48,9 +58,9 @@ function R.Start()
         "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ROLES_ASSIGNED" }) do driver:RegisterEvent(event) end
     driver:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
-            -- A threat-list event can name an enemy. Reread the five fixed party
-            -- tokens only; do not interpret the event's possibly restricted unit.
-            A.View.RefreshPartyThreat()
+            -- Enemy or opaque event identities never become recipients. Coalesce
+            -- bursts without scheduling unrelated health, aura or buff work.
+            R.RequestPartyThreat()
             return
         end
         if event:match("^UNIT_") then

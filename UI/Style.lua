@@ -7,7 +7,8 @@ local S = { width = 112, healthHeight = 20, powerHeight = 5, barGap = 0.5,
 A.Style = S
 S.targetWidth = S.width
 S.classStripWidth, S.classStripHitWidth = 2, 2.5
-S.partyThreatWidth, S.partyThreatInset = 5, 8
+S.partyThreatWidth = 5
+S.partyThreatInset = S.partyThreatWidth + 3
 S.clusterHeight = S.healthHeight + S.barGap + S.powerHeight
 -- Match 36px settings tiles / 4px gaps at the row root's 2x scale.
 -- Borders stay inside each square; vertical centering separates adjacent rows.

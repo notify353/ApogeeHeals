@@ -1,5 +1,8 @@
 local m, a = dofile("tests/runtime_fixture.lua").Start()
 local rows, view = a.View.rows, a.View
+local function threatEvent(event, unit)
+    m.Event(event, unit); m.Flush()
+end
 for i = 1, 4 do
     m.units["party" .. i] = {name="Ally" .. i, health=80, maxHealth=100, power=40,
         maxPower=100, kind=0, connected=true, dead=false, auras={}}
@@ -49,27 +52,27 @@ assert(not view.target.leftIndicatorInset, "target icon layout remains independe
 m.combat = true; m.Event("PLAYER_REGEN_DISABLED"); m.Flush()
 statuses.party1 = 3
 local timers = #m.timers
-m.Event("UNIT_THREAT_SITUATION_UPDATE", "party1")
-assert(color(row) == red and #m.timers == timers, "immediate display-only event, no aura rebuild")
+threatEvent("UNIT_THREAT_SITUATION_UPDATE", "party1")
+assert(color(row) == red and #m.timers == timers, "coalesced display-only event, no aura rebuild")
 statuses.party1 = 1
-m.Event("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+threatEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
 assert(color(row) == amber, "enemy threat-list changes refresh fixed party recipients")
 assert(row.point == anchor and row.attributes.unit == recipient and row.hitRectInsets == hit,
     "combat updates preserve geometry and healing recipient")
 -- Restricted event identities are never inspected; restricted results reach native sinks directly.
 local secret = m.Secret()
 statuses.party1 = secret
-m.Event("UNIT_THREAT_SITUATION_UPDATE", secret)
+threatEvent("UNIT_THREAT_SITUATION_UPDATE", secret)
 for _, rail in ipairs(row.partyThreat) do assert(rail.value == secret, "opaque value reaches native sink") end
-statuses.party1 = nil; m.Event("UNIT_THREAT_LIST_UPDATE", "target")
+statuses.party1 = nil; threatEvent("UNIT_THREAT_LIST_UPDATE", "target")
 assert(not color(row), "missing data clears stale aggro")
 for _, invalid in ipairs({-1, 4, 1.5, "3", false, {}, 0/0}) do
-    statuses.party1 = invalid; m.Event("UNIT_THREAT_SITUATION_UPDATE", "party1")
+    statuses.party1 = invalid; threatEvent("UNIT_THREAT_SITUATION_UPDATE", "party1")
     assert(not color(row), "malformed public data must not imply aggro")
 end
 statuses.party1 = 3
 UnitThreatSituation = function(unit) if unit == "party1" then error("unavailable") end return query(unit) end
-m.Event("UNIT_THREAT_SITUATION_UPDATE", "party1")
+threatEvent("UNIT_THREAT_SITUATION_UPDATE", "party1")
 assert(not color(row) and color(rows[3]) == red, "one failed query does not break other rows")
 UnitThreatSituation = query
 local sink = row.partyThreat[3].SetValue
@@ -77,13 +80,13 @@ row.partyThreat[3].SetValue = function(self, value)
     if value == 3 then error("sink unavailable") end
     sink(self, value)
 end
-m.Event("UNIT_THREAT_SITUATION_UPDATE", "party1")
+threatEvent("UNIT_THREAT_SITUATION_UPDATE", "party1")
 assert(not color(row), "partially painted failures clear every layer")
 row.partyThreat[3].SetValue = function() error("all value writes unavailable") end
-m.Event("UNIT_THREAT_SITUATION_UPDATE", "party1")
+threatEvent("UNIT_THREAT_SITUATION_UPDATE", "party1")
 assert(not color(row) and row.partyThreat[3].alpha == 0, "failed clear sink hides stale art")
 row.partyThreat[3].SetValue = sink
-m.Event("UNIT_THREAT_SITUATION_UPDATE", "party1"); assert(color(row) == red)
+threatEvent("UNIT_THREAT_SITUATION_UPDATE", "party1"); assert(color(row) == red)
 for _, key in ipairs({"dead", "connected"}) do
     m.units.party1[key] = key == "dead"
     m.Event("UNIT_FLAGS", "party1"); m.Flush(); assert(not color(row), "dead/offline clears")
@@ -96,12 +99,12 @@ m.units.party1 = departing
 m.Event("PLAYER_LEAVING_WORLD")
 for _, item in ipairs(rows) do assert(not color(item), "world exit clears all indicators") end
 local before = reads
-m.Event("UNIT_THREAT_LIST_UPDATE", "nameplate1"); m.Flush()
+threatEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1"); m.Flush()
 assert(reads == before, "suspended callbacks cannot query threat")
 m.Event("PLAYER_ENTERING_WORLD"); m.Flush(); assert(color(row) == red, "world reentry recovers")
 m.combat = false; m.Event("PLAYER_REGEN_ENABLED"); m.Flush()
 view.SetUnlocked(true)
-before = reads; m.Event("UNIT_THREAT_LIST_UPDATE", "target")
+before = reads; threatEvent("UNIT_THREAT_LIST_UPDATE", "target")
 assert(reads == before and not color(row), "preview suppresses live threat reads")
 a.Preview.root.scripts.OnUpdate(a.Preview.root, 4)
 assert(color(a.Preview.rows[2]) == red
