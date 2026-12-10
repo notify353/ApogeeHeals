@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-09
+
+- Recognize reviewed Forever build 71346 in the startup notice.
+
 ## Reviewed Forever API — 2026-12-05
 
 Fresh owner export and executable/product metadata verify Forever71309/16001.
