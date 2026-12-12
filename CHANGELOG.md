@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-11
+
+- Combine combat aura bursts and overlapping party threat updates. Keep target health, power and cast feedback immediate without repainting unrelated rows.
+
 ## Unreleased - 2026-12-09
 
 - Recognize reviewed Forever build 71346 in the startup notice.

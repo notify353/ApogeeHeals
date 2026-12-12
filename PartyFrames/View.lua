@@ -639,9 +639,12 @@ function V.RefreshTargetAuras()
     end
     refreshRowHots(V.target)
 end
+function V.RefreshTargetValues()
+    refreshTargetRow(V.target)
+end
 function V.RefreshTarget(refreshAuras)
     V.RefreshPartyActions()
-    refreshTargetRow(V.target)
+    V.RefreshTargetValues()
     V.RefreshTargetTarget(refreshAuras)
 end
 function V.Refresh()

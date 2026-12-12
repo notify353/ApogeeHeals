@@ -10,6 +10,12 @@ alias.hotContainers = {{UpdateAllAuras=function()
     identities[#identities + 1] = m.units.targettarget and m.units.targettarget.name
 end}}
 local anchor, recipient = alias.point, alias.attributes.unit
+local paints = {target=0, targettarget=0}
+local paint = a.UnitAPI.PaintHealth
+a.UnitAPI.PaintHealth = function(bar, unit, ...)
+    if paints[unit] then paints[unit] = paints[unit] + 1 end
+    return paint(bar, unit, ...)
+end
 for i = 1, 100 do
     m.units.target.health = 90 - i / 10
     m.units.targettarget.health = 80 - i / 10
@@ -18,6 +24,7 @@ for i = 1, 100 do
     assert(target.health.value == m.units.target.health and alias.health.value == m.units.targettarget.health,
         "health painting must stay immediate during event bursts")
 end
+assert(paints.target == 100 and paints.targettarget == 100, "Paint only the recipient of each value change")
 assert(rebuilds == 0, "health/power bursts must not force full native aura rebuilds: " .. rebuilds)
 assert(#m.timers == 0, "ordinary target values do not schedule party-wide scans")
 for i = 1, 100 do m.Event("UNIT_AURA", "targettarget") end
@@ -29,6 +36,7 @@ assert(alias.name.text == "Replacement Ally")
 for i = 1, 100 do m.Event("UNIT_AURA", "target") end
 assert(rebuilds == 1 and #m.timers == 1, "target aura bursts do not rebuild synchronously")
 m.Flush(); assert(rebuilds == 2, "target aura bursts reconcile once")
+assert(paints.target == 102 and paints.targettarget == 102, "Aura bursts each share one health pass")
 local before = rebuilds
 m.units.targettarget.name = "Immediate Ally"
 m.Event("UNIT_TARGET", "target")

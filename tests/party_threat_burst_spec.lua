@@ -25,6 +25,14 @@ assert(reads == 5 and unrelated == 0, "one five-recipient pass without aura or t
 for _, row in ipairs(a.View.rows) do
     assert(row.partyThreat[3].value == 3, "callback must sample the latest state")
 end
+-- Combining events in either order still samples each recipient once.
+for _,first in ipairs({"UNIT_HEALTH","UNIT_THREAT_LIST_UPDATE"}) do
+    local before = reads
+    m.Event(first, "player")
+    m.Event(first == "UNIT_HEALTH" and "UNIT_THREAT_LIST_UPDATE" or "UNIT_HEALTH", "player")
+    m.Flush()
+    assert(reads == before + 5, "Full refresh covers pending party threat")
+end
 -- No work survives suspension; a subsequent world entry reads current state.
 m.Event("UNIT_THREAT_LIST_UPDATE", m.Secret())
 m.Event("PLAYER_LEAVING_WORLD")

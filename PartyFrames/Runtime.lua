@@ -11,13 +11,14 @@ function R.Request()
     end)
 end
 function R.RequestPartyThreat()
-    if R.suspended or A.View.unlocked or R.partyThreatPending then return end
+    -- A queued full refresh already reads the five threat recipients.
+    if R.suspended or A.View.unlocked or R.pending or R.partyThreatPending then return end
     R.partyThreatPending = true
     C_Timer.After(0, function()
         R.partyThreatPending = false
         -- Read fresh fixed recipients at dispatch, never cache threat values or
         -- event units. The view also checks world/preview state before reading.
-        A.View.RefreshPartyThreat()
+        if not R.pending then A.View.RefreshPartyThreat() end
     end)
 end
 function R.RangePolling()
@@ -39,6 +40,11 @@ function R.RangePolling()
     end
     A.View.RefreshRange()
 end
+local targetValues = {
+    UNIT_HEALTH=true, UNIT_MAXHEALTH=true, UNIT_POWER_UPDATE=true, UNIT_MAXPOWER=true,
+    UNIT_DISPLAYPOWER=true, UNIT_HEAL_PREDICTION=true, UNIT_HEAL_ABSORB_AMOUNT_CHANGED=true,
+    UNIT_ABSORB_AMOUNT_CHANGED=true,
+}
 function R.Start()
     local driver = CreateFrame("Frame")
     R.driver = driver
@@ -68,6 +74,9 @@ function R.Start()
             if unit ~= "player" and unit ~= "party1" and unit ~= "party2"
                 and unit ~= "party3" and unit ~= "party4" and unit ~= "target"
                 and unit ~= "targettarget" then return end
+            -- Native aura containers handle the event. The queued pass updates
+            -- the current recipients once, even if both target aliases fired.
+            if event == "UNIT_AURA" and InCombatLockdown() then R.Request(); return end
             if unit == "targettarget" then
                 A.View.RefreshTargetTarget(event == "UNIT_TARGET")
                 if event == "UNIT_AURA" then R.Request() end
@@ -75,8 +84,12 @@ function R.Start()
             end
             if unit == "target" then
                 if not R.suspended then
-                    -- Keep health/casts immediate; aura bursts share the existing
-                    -- queued refresh instead of rebuilding native groups per event.
+                    -- Value changes need an immediate target paint, but do not
+                    -- change the target-of-target alias or out-of-combat controls.
+                    if (targetValues[event] or event:match("^UNIT_SPELLCAST_")) and InCombatLockdown() then
+                        A.View.RefreshTargetValues()
+                        return
+                    end
                     A.View.RefreshTarget(event == "UNIT_TARGET")
                     if event == "UNIT_AURA" or event == "UNIT_FACTION" or event == "UNIT_FLAGS"
                         or event == "UNIT_CONNECTION" then R.Request() end
