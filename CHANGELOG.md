@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-13
+
+- Keep permanent and long debuffs off the priest's yellow shield countdown. Match Weakened Soul directly when the client permits.
+
 ## Unreleased - 2026-12-11
 
 - Combine combat aura bursts and overlapping party threat updates. Keep target health, power and cast feedback immediate without repainting unrelated rows.

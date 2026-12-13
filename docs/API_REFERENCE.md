@@ -1,3 +1,18 @@
+## Priest shield countdown - 2026-12-13
+
+Forever 71346 uses C_Secrets.GetSpellAuraSecrecy(6788) and
+Enum.SecrecyLevel.NeverSecret to decide whether a native friendly harmful
+aura group can include the exact Weakened Soul spell ID. See the exported
+SecretPredicateAPIDocumentation, SecretWrapperConstantsDocumentation,
+Blizzard_CustomAuraContainer and Blizzard_AuraContainerUtil.
+
+Keep HARMFUL|PLAYER, the four dispel exclusions and a native maxDuration
+of 15 seconds. The [Forever spell record](https://www.wowhead.com/forever/spell=6788/weakened-soul)
+gives the window. The native filter checks total duration and rejects
+zero-duration effects. When identity matching is unavailable, another
+short untyped effect can qualify. The bar still uses the actual opaque
+aura duration. There are no added aura scans or Lua timers.
+
 ## Reviewed Forever API — 2026-12-05
 
 Fresh owner export and executable/product metadata verify Forever71309/16001.

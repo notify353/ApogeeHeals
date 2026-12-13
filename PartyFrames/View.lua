@@ -259,9 +259,6 @@ local hotFamilies = {
     PRIEST = {
         {[139]=true,[6074]=true,[6075]=true,[6076]=true,[6077]=true,
             [6078]=true,[10927]=true,[10928]=true,[10929]=true,[25315]=true},
-        -- A native own-debuff lane, not an exact Weakened Soul identity test.
-        -- Friendly secret debuffs cannot use includeSpellIDs. Another own
-        -- untyped effect can occupy this lane; it never promises shield readiness.
         {ownDebuff=true},
     },
     -- Fixed bottom-to-top lanes: Rejuvenation, Regrowth, Wild Growth.
@@ -274,6 +271,19 @@ local hotFamilies = {
     },
     SHAMAN = {{[408521]=true,[1239242]=true,[1239243]=true}},
 }
+local function priestDebuffFilters()
+    -- Native maxDuration rejects permanent effects and checks total duration,
+    -- so a long debuff cannot take over even in its last few seconds.
+    local filters = {maxDuration=15, excludeDispelTypes={Magic=true, Disease=true, Poison=true, Curse=true}}
+    local weakenedSoul = 6788
+    local neverSecret = Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
+    -- An include list rejects every restricted harmful aura on friendly units.
+    if A.Access.Readable(neverSecret) and type(neverSecret) == "number"
+        and A.Access.Read(C_Secrets and C_Secrets.GetSpellAuraSecrecy, weakenedSoul) == neverSecret then
+        filters.includeSpellIDs = {[weakenedSoul]=true}
+    end
+    return filters
+end
 local function createHot(row, width)
     local ok, _, class = pcall(UnitClass, "player")
     local families = ok and A.Access.Readable(class) and hotFamilies[class]
@@ -310,9 +320,7 @@ local function createHot(row, width)
         container:AddAuraGroup(ids.ownDebuff and "ownDebuff" or "ownHot",
             ids.ownDebuff and "HARMFUL|PLAYER" or "HELPFUL|PLAYER", {
             maxFrameCount = 1,
-            candidateFilters = ids.ownDebuff
-                and {excludeDispelTypes={Magic=true, Disease=true, Poison=true, Curse=true}}
-                or {includeSpellIDs=ids},
+            candidateFilters = ids.ownDebuff and priestDebuffFilters() or {includeSpellIDs=ids},
             layout = {elementWidth = width, elementHeight = height, elementSpacing = 0},
             initializeFrame = function(button)
                 button:SetSize(width, height); button:SetCancelAuraButtons(nil)
