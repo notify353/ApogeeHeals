@@ -1,5 +1,6 @@
 ## Unreleased - 2026-12-17
 
+- Restore range fading during combat after zoning, refresh player and target values on arrival, and combine repeated roster aura updates within a frame.
 - Keep the player bar visible in raids and battlegrounds. Refresh target and target-of-target values immediately when switching or clearing a target.
 
 ## Unreleased - 2026-12-13

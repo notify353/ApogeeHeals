@@ -52,7 +52,18 @@ before = rebuilds
 m.Flush(); m.Event("UNIT_AURA", "targettarget"); alias.scripts.OnUpdate(alias, 0.2)
 assert(rebuilds == before and #m.timers == 0, "departed-world callbacks cannot refresh auras")
 m.units.targettarget.name = "Arriving Ally"
-m.Event("PLAYER_ENTERING_WORLD"); m.Flush()
+m.units.player.health = 25
+m.units.target = {name="Arriving Enemy", health=65, maxHealth=100, power=15, maxPower=100,
+    kind=0, connected=true, dead=false, distanceSquared=2500, auras={}}
+m.Event("PLAYER_ENTERING_WORLD")
+assert(a.View.rows[1].health.value == 25 and target.name.text == "Arriving Enemy"
+    and target.health.value == 65 and alias.name.text == "Arriving Ally", "arrival must replace old values immediately")
+m.Flush()
+assert(a.Bindings.pending and target.health.alpha == 0.45)
+local tick = assert(a.Runtime.driver.scripts.OnUpdate, "combat reentry must resume range polling")
+m.units.target.distanceSquared = 25
+tick(a.Runtime.driver, 0.21)
+assert(target.health.alpha == 1, "movement alone must restore the target's in-range appearance")
 assert(rebuilds > before and alias.name.text == "Arriving Ally", "world entry reconciles current aliases")
 assert(alias.point == anchor and alias.attributes.unit == recipient, "combat refreshes preserve protected layout and recipient")
 -- Switch from enemy to friendly to no target before the pending roster paint.
@@ -79,4 +90,15 @@ m.Event("PLAYER_ALIVE"); m.Flush()
 assert(player.status.text == "" and player.health.value == m.units.player.health)
 assert(player.point == playerAnchor and player.attributes.unit == "player" and player.attributes.type1 == playerClick)
 assert(target.point == targetAnchor and target.attributes.unit == "target" and target.attributes.type1 == targetClick)
+-- On the return trip, cross the load with the old roster callback still queued.
+m.Event("GROUP_ROSTER_UPDATE")
+m.Event("PLAYER_LEAVING_WORLD")
+m.units.player.health = 75
+m.units.targettarget = nil
+m.Event("PLAYER_ENTERING_WORLD")
+assert(player.health.value == 75 and target.name.text == "" and alias.name.text == "")
+m.Flush()
+assert(a.Runtime.driver.scripts.OnUpdate and a.Bindings.pending)
+m.combat = false; m.Event("PLAYER_REGEN_ENABLED"); m.Flush()
+assert(not a.Bindings.pending and a.Runtime.driver.scripts.OnUpdate)
 print("PASS combat target event bursts: immediate health, coalesced auras, current aliases, unrelated-unit filtering and zoning")

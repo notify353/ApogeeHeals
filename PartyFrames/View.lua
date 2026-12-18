@@ -657,9 +657,9 @@ function V.RefreshTarget(refreshAuras)
     V.RefreshTargetValues()
     V.RefreshTargetTarget(refreshAuras)
 end
-function V.Refresh()
+function V.Refresh(refreshAliasAuras)
     V.RefreshPartyThreat()
-    V.RefreshTarget()
+    V.RefreshTarget(refreshAliasAuras)
     local showIndicators = not InCombatLockdown() and not A.Runtime.suspended
     for _, row in ipairs(V.rows) do
         local state = A.UnitAPI.State(row.unit)

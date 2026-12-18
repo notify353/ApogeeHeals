@@ -123,7 +123,14 @@ for _, class in ipairs({"PRIEST", "DRUID", "SHAMAN"}) do
     assertRefreshes(a.View.targetTarget, function()
         a.View.targetTarget.scripts.OnUpdate(a.View.targetTarget,0.2)
     end)
-    assertRefreshes(a.View.rows[2], function() m.Event("GROUP_ROSTER_UPDATE"); m.Flush() end)
+    local before = {}
+    for _, c in ipairs(containers) do before[c] = c.refreshes or 0 end
+    m.Event("UNIT_HEALTH", "player")
+    for i = 1, 20 do m.Event("GROUP_ROSTER_UPDATE") end
+    m.Flush()
+    for _, c in ipairs(containers) do
+        assert(c.refreshes == before[c] + 1, "one roster pass per aura lane, including target-of-target")
+    end
     m.Event("PLAYER_LEAVING_WORLD")
     for _, c in ipairs(containers) do assert(not c.enabled) end
     m.Flush(); a.View.RefreshHotRecipients()
