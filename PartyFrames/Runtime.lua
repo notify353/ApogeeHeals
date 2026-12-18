@@ -9,9 +9,7 @@ function R.Request()
         if R.suspended then return end
         local roster = R.rosterPending
         R.rosterPending = nil
-        -- A roster pass already includes target-of-target. Rebuild each aura lane once.
-        A.View.Refresh(not roster)
-        if roster then A.View.RefreshHotRecipients() end
+        A.View.Refresh(roster and "roster" or nil)
         A.Buffs.Refresh(); A.Cleansing.Refresh()
     end)
 end
@@ -187,7 +185,7 @@ function R.Start()
                 if InCombatLockdown() then R.RangePolling() end
                 -- Replace pre-zone values before showing auras. The queued refresh
                 -- reconciles units that finish loading later in the frame.
-                A.View.Refresh(false)
+                A.View.Refresh("arrival")
                 A.View.RefreshHotActivity()
             end
         elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then

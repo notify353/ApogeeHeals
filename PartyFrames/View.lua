@@ -657,9 +657,12 @@ function V.RefreshTarget(refreshAuras)
     V.RefreshTargetValues()
     V.RefreshTargetTarget(refreshAuras)
 end
-function V.Refresh(refreshAliasAuras)
-    V.RefreshPartyThreat()
-    V.RefreshTarget(refreshAliasAuras)
+function V.Refresh(reason)
+    -- Arrival restores threat with RefreshHotActivity and defers aura scans
+    -- to the queued pass. A roster pass includes the alias in the full set.
+    local arriving = reason == "arrival"
+    if not arriving then V.RefreshPartyThreat() end
+    V.RefreshTarget(not arriving and reason ~= "roster")
     local showIndicators = not InCombatLockdown() and not A.Runtime.suspended
     for _, row in ipairs(V.rows) do
         local state = A.UnitAPI.State(row.unit)
@@ -688,7 +691,7 @@ function V.Refresh(refreshAliasAuras)
                 A.IncomingHeals.Paint(row.incoming, row.unit)
             else A.IncomingHeals.Clear(row.incoming) end
             A.UnitAPI.PaintRowPower(row)
-            A.Drinking.Paint(row)
+            if not arriving then A.Drinking.Paint(row) end
         else
             A.Drinking.Clear(row)
             A.UnitAPI.Clear(row.health); A.UnitAPI.ClearRowPower(row)
@@ -698,4 +701,5 @@ function V.Refresh(refreshAliasAuras)
         end
         V.PaintRange(row, state)
     end
+    if reason == "roster" then V.RefreshHotRecipients() end
 end
