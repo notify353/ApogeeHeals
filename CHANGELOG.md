@@ -1,3 +1,20 @@
+## Unreleased - 2026-12-17
+
+- Restore range fading during combat after zoning, refresh player and target values on arrival, and combine repeated roster aura updates within a frame.
+- Keep the player bar visible in raids and battlegrounds. Refresh target and target-of-target values immediately when switching or clearing a target.
+
+## Unreleased - 2026-12-13
+
+- Keep permanent and long debuffs off the priest's yellow shield countdown. Match Weakened Soul directly when the client permits.
+
+## Unreleased - 2026-12-11
+
+- Combine combat aura bursts and overlapping party threat updates. Keep target health, power and cast feedback immediate without repainting unrelated rows.
+
+## Unreleased - 2026-12-09
+
+- Recognize reviewed Forever build 71346 in the startup notice.
+
 ## Reviewed Forever API — 2026-12-05
 
 Fresh owner export and executable/product metadata verify Forever71309/16001.

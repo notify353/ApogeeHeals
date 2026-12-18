@@ -171,7 +171,8 @@ See [class support](docs/CLASS_SUPPORT.md) for the buff/cleanse matrix, yellow
 guidance, native weapon displays, limitations and live acceptance checks.
 
 - Player-first vertical stack followed by party1 through party4. Player remains
-  while solo; native visibility hides missing units and all rows in raids.
+  visible solo, in parties and in raids or battlegrounds. The four party rows
+  hide in raids. Target and target-of-target follow the selected units.
 - A small gold crown at the right of the party leader's health bar updates when
   leadership changes outside combat. Names reserve space for it. Solo and
   unavailable leader data show no crown; the layout preview crowns its first row.
@@ -234,16 +235,14 @@ guidance, native weapon displays, limitations and live acceptance checks.
   section reserves room for three full-thickness lines below the centered name
   and role icons, regardless of how many lanes are active. Width, font size and
   the 10px power section stay unchanged.
-  Priests have white Renew at the bottom and a bright yellow experimental
-  own-debuff countdown above it. HoTs stay anchored left
-  and shrink from right to left; the debuff lane stays anchored right and shrinks
-  from left to right. Both disappear when their aura ends. The upper lane lets the
-  game display one of your non-Magic/Disease/Poison/Curse debuffs, including
-  Weakened Soul, with its actual duration. It is not an exact Weakened Soul
-  filter: another matching effect can appear, and other priests' debuffs are
-  excluded. The bar does not promise that Shield is ready. The right-side Other
-  icon and its reserved space have been removed. The owner reports that the priest display works;
-  comprehensive native acceptance remains separate.
+  Priests have white Renew at the bottom and a yellow Weakened Soul
+  countdown above it. Renew drains toward the left and the yellow bar drains
+  toward the right. Both follow the active aura and disappear when it ends.
+  The yellow bar uses your own Weakened Soul when the client permits exact
+  matching. Otherwise another untyped debuff you applied lasting up to 15
+  seconds can appear. Permanent and longer effects are excluded. Other
+  priests' applications are excluded, so an empty bar cannot confirm
+  shield readiness.
   Regrowth includes all nine Classic ranks; Wild Growth includes all three
   Forever ranks. Only your own HoT on that recipient appears in each lane.
   Classes without a matching primary HoT show no strip; Paladin Oath of Light

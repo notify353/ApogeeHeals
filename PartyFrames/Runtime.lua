@@ -7,17 +7,21 @@ function R.Request()
     C_Timer.After(0, function()
         R.pending = false
         if R.suspended then return end
-        A.View.Refresh(); A.Buffs.Refresh(); A.Cleansing.Refresh()
+        local roster = R.rosterPending
+        R.rosterPending = nil
+        A.View.Refresh(roster and "roster" or nil)
+        A.Buffs.Refresh(); A.Cleansing.Refresh()
     end)
 end
 function R.RequestPartyThreat()
-    if R.suspended or A.View.unlocked or R.partyThreatPending then return end
+    -- A queued full refresh already reads the five threat recipients.
+    if R.suspended or A.View.unlocked or R.pending or R.partyThreatPending then return end
     R.partyThreatPending = true
     C_Timer.After(0, function()
         R.partyThreatPending = false
         -- Read fresh fixed recipients at dispatch, never cache threat values or
         -- event units. The view also checks world/preview state before reading.
-        A.View.RefreshPartyThreat()
+        if not R.pending then A.View.RefreshPartyThreat() end
     end)
 end
 function R.RangePolling()
@@ -39,6 +43,11 @@ function R.RangePolling()
     end
     A.View.RefreshRange()
 end
+local targetValues = {
+    UNIT_HEALTH=true, UNIT_MAXHEALTH=true, UNIT_POWER_UPDATE=true, UNIT_MAXPOWER=true,
+    UNIT_DISPLAYPOWER=true, UNIT_HEAL_PREDICTION=true, UNIT_HEAL_ABSORB_AMOUNT_CHANGED=true,
+    UNIT_ABSORB_AMOUNT_CHANGED=true,
+}
 function R.Start()
     local driver = CreateFrame("Frame")
     R.driver = driver
@@ -68,6 +77,9 @@ function R.Start()
             if unit ~= "player" and unit ~= "party1" and unit ~= "party2"
                 and unit ~= "party3" and unit ~= "party4" and unit ~= "target"
                 and unit ~= "targettarget" then return end
+            -- Native aura containers handle the event. The queued pass updates
+            -- the current recipients once, even if both target aliases fired.
+            if event == "UNIT_AURA" and InCombatLockdown() then R.Request(); return end
             if unit == "targettarget" then
                 A.View.RefreshTargetTarget(event == "UNIT_TARGET")
                 if event == "UNIT_AURA" then R.Request() end
@@ -75,8 +87,12 @@ function R.Start()
             end
             if unit == "target" then
                 if not R.suspended then
-                    -- Keep health/casts immediate; aura bursts share the existing
-                    -- queued refresh instead of rebuilding native groups per event.
+                    -- Value changes need an immediate target paint, but do not
+                    -- change the target-of-target alias or out-of-combat controls.
+                    if (targetValues[event] or event:match("^UNIT_SPELLCAST_")) and InCombatLockdown() then
+                        A.View.RefreshTargetValues()
+                        return
+                    end
                     A.View.RefreshTarget(event == "UNIT_TARGET")
                     if event == "UNIT_AURA" or event == "UNIT_FACTION" or event == "UNIT_FLAGS"
                         or event == "UNIT_CONNECTION" then R.Request() end
@@ -85,7 +101,10 @@ function R.Start()
             end
         end
         if event == "PLAYER_TARGET_CHANGED" then
-            A.View.RefreshPartyActions()
+            if R.suspended then return end
+            -- Paint both identities and values now, even with a roster refresh pending.
+            -- The queued pass reconciles target-of-target auras.
+            A.View.RefreshTarget(false)
             A.Buffs.CloseRecipient()
             A.View.RefreshTargetAuras()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton); A.Cleansing.HideTooltip()
@@ -94,11 +113,13 @@ function R.Start()
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             A.Buffs.OnCast(unit, spellID)
         elseif event == "GROUP_ROSTER_UPDATE" then
-            A.View.RefreshHotRecipients()
+            if R.suspended then return end
+            R.rosterPending = true
             A.Buffs.CloseRecipient()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton)
         elseif event == "PLAYER_LEAVING_WORLD" then
             R.suspended, A.Buffs.suspended = true, true
+            R.rosterPending = nil
             A.View.RefreshHotActivity()
             A.View.RefreshPartyActions()
             for _, row in ipairs(A.View.rows) do
@@ -158,8 +179,15 @@ function R.Start()
                 R.suspended, A.Buffs.suspended = nil, nil
             end
             A.Bindings.Apply()
-            if event == "PLAYER_ENTERING_WORLD" then A.View.RefreshHotActivity() end
             A.Drinking.Resolve()
+            if event == "PLAYER_ENTERING_WORLD" then
+                -- Combat defers binding changes, including Apply's usual range restart.
+                if InCombatLockdown() then R.RangePolling() end
+                -- Replace pre-zone values before showing auras. The queued refresh
+                -- reconciles units that finish loading later in the frame.
+                A.View.Refresh("arrival")
+                A.View.RefreshHotActivity()
+            end
         elseif event == "UI_SCALE_CHANGED" or event == "DISPLAY_SIZE_CHANGED" then
             A.View.ApplyPosition()
         end

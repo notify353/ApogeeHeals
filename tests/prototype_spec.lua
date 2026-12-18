@@ -13,7 +13,8 @@ test("composition, fixed geometry and native targeting", function()
         equal(row.clicks[1], "LeftButtonUp"); equal(row.health.width, 112)
         equal(row.health.height, 20); equal(row.power.height, 5)
         equal(row.power.point[5], -20.5); equal(row.name.wrap, false)
-        equal(row.driver, "[group:raid] hide; [@" .. row.unit .. ",exists] show; hide")
+        equal(row.driver, i == 1 and "[@player,exists] show; hide"
+            or "[group:raid] hide; [@" .. row.unit .. ",exists] show; hide")
         assert(row.template == "SecureActionButtonTemplate")
     end
     equal(a.View.rows[1].health.value, 80); equal(a.View.rows[1].name.text, "Priest")

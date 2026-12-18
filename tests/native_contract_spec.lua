@@ -97,8 +97,10 @@ local stateSource = read("Blizzard_RestrictedAddOnEnvironment/SecureStateDriver.
 local stateEnv = setmetatable({}, {__index = _G})
 local raid, present = false, {player=true}
 stateEnv.SecureCmdOptionParse = function(expression)
-    local unit = assert(expression:match("^%[group:raid%] hide; %[@(%w+),exists%] show; hide$"))
-    return not raid and present[unit] and "show" or "hide"
+    local condition, partyOnly = expression:gsub("^%[group:raid%] hide; ", "")
+    local unit = assert(condition:match("^%[@(%w+),exists%] show; hide$"))
+    if raid and partyOnly == 1 then return "hide" end
+    return present[unit] and "show" or "hide"
 end
 chunk = assert(loadstring(definition(stateSource, "resolveDriver") .. "\nreturn resolveDriver"))
 setfenv(chunk, stateEnv); local resolve = chunk()
@@ -110,8 +112,16 @@ for i, row in ipairs(a.View.rows) do
 end
 present.party1=true; resolve(frame, "state-visibility", a.View.rows[2].driver); assert(frame.shown)
 present.party1=nil; resolve(frame, "state-visibility", a.View.rows[2].driver); assert(not frame.shown)
-raid=true
-for _, row in ipairs(a.View.rows) do resolve(frame, "state-visibility", row.driver); assert(not frame.shown) end
+-- The subgroup tokens may still exist in a raid or battleground.
+for i = 1, 4 do present["party"..i] = true end
+present.target, present.targettarget = true, true
+for _, inRaid in ipairs({false, true, false}) do
+    raid = inRaid
+    for _, row in ipairs(recipients) do
+        resolve(frame, "state-visibility", row.driver)
+        assert(frame.shown == (not raid or not row.unit:match("^party")), row.unit)
+    end
+end
 print("PASS matching-export click dispatch, target action and visibility resolver contracts")
 
 -- Execute the matching native item path without simulating a cast in addon code.

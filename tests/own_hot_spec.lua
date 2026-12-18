@@ -1,8 +1,13 @@
 local Mock = dofile("tests/mock.lua")
 local oldXML, oldUtil = C_XMLUtil, C_AuraContainerUtil
-local function fixture(class, unavailable, failStartup)
+local function fixture(class, unavailable, failStartup, secrecy)
     local m = Mock.New()
     m.units.player.class = class
+    Enum.SecrecyLevel = {NeverSecret=0}
+    C_Secrets = secrecy and {GetSpellAuraSecrecy=function(id)
+        assert(id == 6788)
+        return secrecy
+    end} or nil
     C_XMLUtil = {GetTemplateInfo = function() return {type="AuraContainer"} end}
     C_AuraContainerUtil = {ProcessCustomAuraButtonDurationBarOptions=function() end}
     if unavailable then C_AuraContainerUtil=nil end
@@ -78,7 +83,7 @@ for _, class in ipairs({"PRIEST", "DRUID", "SHAMAN"}) do
             assert(ids==nil, "secret friendly debuffs must not be selected by spell ID")
             local excluded=c.options.candidateFilters.excludeDispelTypes
             for _, kind in ipairs({"Magic","Disease","Poison","Curse"}) do assert(excluded[kind]) end
-            assert(not c.options.candidateFilters.maxDuration, "do not guess Weakened Soul by duration")
+            assert(c.options.candidateFilters.maxDuration == 15, "exclude permanent and long own debuffs")
         end
         assert(c.parent.driver=="[@"..row.unit..",help,nodead] show; hide")
         assert(c.parent.point[2]==row.health and c.parent.point[1]=="BOTTOMLEFT")
@@ -118,7 +123,14 @@ for _, class in ipairs({"PRIEST", "DRUID", "SHAMAN"}) do
     assertRefreshes(a.View.targetTarget, function()
         a.View.targetTarget.scripts.OnUpdate(a.View.targetTarget,0.2)
     end)
-    assertRefreshes(a.View.rows[2], function() m.Event("GROUP_ROSTER_UPDATE"); m.Flush() end)
+    local before = {}
+    for _, c in ipairs(containers) do before[c] = c.refreshes or 0 end
+    m.Event("UNIT_HEALTH", "player")
+    for i = 1, 20 do m.Event("GROUP_ROSTER_UPDATE") end
+    m.Flush()
+    for _, c in ipairs(containers) do
+        assert(c.refreshes == before[c] + 1, "one roster pass per aura lane, including target-of-target")
+    end
     m.Event("PLAYER_LEAVING_WORLD")
     for _, c in ipairs(containers) do assert(not c.enabled) end
     m.Flush(); a.View.RefreshHotRecipients()
@@ -129,6 +141,18 @@ end
 for _, class in ipairs({"WARRIOR", "PALADIN", "HUNTER", "ROGUE", "MAGE", "WARLOCK"}) do
     local _, _, unsupported = fixture(class)
     assert(#unsupported==0)
+end
+for _, secrecy in ipairs({0, 1, 2}) do
+    local _, _, priest = fixture("PRIEST", false, false, secrecy)
+    for i = 2, #priest, 2 do
+        local filters = priest[i].options.candidateFilters
+        assert(filters.maxDuration == 15)
+        if secrecy == 0 then
+            assert(filters.includeSpellIDs[6788] and not filters.includeSpellIDs[11196])
+        else
+            assert(not filters.includeSpellIDs, "restricted friendly auras reject identity filtering")
+        end
+    end
 end
 local _, _, absent = fixture("PRIEST", true)
 assert(#absent==0)

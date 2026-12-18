@@ -26,14 +26,21 @@ for _, unit in ipairs({"player","party1","party2","party3","party4","target","ta
     assert(filter(unit,{isHelpful=true,spellId=139},{includeSpellIDs={[139]=true}}))
     assert(not filter(unit,{isHelpful=true,spellId=17},{includeSpellIDs={[139]=true}}))
     assert(filter(unit,{isHelpful=true,spellId=774},{includeSpellIDs={[774]=true}}))
-    local ownDebuff={excludeDispelTypes={Magic=true,Disease=true,Poison=true,Curse=true}}
-    assert(not filter(unit,{isHarmful=true,spellId=6788},{includeSpellIDs={[6788]=true}}))
-    assert(filter(unit,{isHarmful=true,spellId=6788},ownDebuff))
-    -- Another untyped effect also passes: this is not an identity guarantee.
-    assert(filter(unit,{isHarmful=true,spellId=11196},ownDebuff))
-    for _, kind in ipairs({"Magic","Disease","Poison","Curse"}) do
-        assert(not filter(unit,{isHarmful=true,spellId=999,dispelName=kind},ownDebuff))
+    local ownDebuff={maxDuration=15,excludeDispelTypes={Magic=true,Disease=true,Poison=true,Curse=true}}
+    local weakened={isHarmful=true,spellId=6788,duration=15}
+    assert(filter(unit,weakened,ownDebuff))
+    for _, seconds in ipairs({0,16,60,3600}) do
+        assert(not filter(unit,{isHarmful=true,spellId=11196,duration=seconds},ownDebuff))
     end
+    for _, kind in ipairs({"Magic","Disease","Poison","Curse"}) do
+        assert(not filter(unit,{isHarmful=true,spellId=999,duration=10,dispelName=kind},ownDebuff))
+    end
+    ownDebuff.includeSpellIDs={[6788]=true}
+    assert(not filter(unit,weakened,ownDebuff))
+    env.C_Secrets.GetSpellAuraSecrecy=function() return 0 end
+    assert(filter(unit,weakened,ownDebuff))
+    assert(not filter(unit,{isHarmful=true,spellId=11196,duration=10},ownDebuff))
+    env.C_Secrets.GetSpellAuraSecrecy=function() return 1 end
 end
 friendly=false
 assert(not filter("target",{isHelpful=true,spellId=139},{includeSpellIDs={[139]=true}}))
