@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-17
+
+- Keep the player bar visible in raids and battlegrounds. Refresh target and target-of-target values immediately when switching or clearing a target.
+
 ## Unreleased - 2026-12-13
 
 - Keep permanent and long debuffs off the priest's yellow shield countdown. Match Weakened Soul directly when the client permits.

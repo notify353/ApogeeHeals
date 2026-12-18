@@ -41,8 +41,8 @@ assert(row.cast.duration==channelDuration)
 channeling=false;m.Event("UNIT_SPELLCAST_CHANNEL_STOP","target")
 assert(row.cast.alpha==0 and row.power.alpha==1)
 -- Selecting an already-casting target works without seeing its start event.
-casting=true;m.Event("PLAYER_TARGET_CHANGED");m.Flush();assert(row.cast.alpha==1)
-casting=false;m.Event("PLAYER_TARGET_CHANGED");m.Flush();assert(row.cast.alpha==0)
+casting=true;m.Event("PLAYER_TARGET_CHANGED");assert(row.cast.alpha==1)
+casting=false;m.Event("PLAYER_TARGET_CHANGED");assert(row.cast.alpha==0);m.Flush()
 casting=true;row.scripts.OnShow();assert(row.cast.alpha==1)
 -- A late stop event for an older cast must not erase the current cast.
 m.Event("UNIT_SPELLCAST_STOP","target","old-cast")

@@ -171,7 +171,8 @@ See [class support](docs/CLASS_SUPPORT.md) for the buff/cleanse matrix, yellow
 guidance, native weapon displays, limitations and live acceptance checks.
 
 - Player-first vertical stack followed by party1 through party4. Player remains
-  while solo; native visibility hides missing units and all rows in raids.
+  visible solo, in parties and in raids or battlegrounds. The four party rows
+  hide in raids. Target and target-of-target follow the selected units.
 - A small gold crown at the right of the party leader's health bar updates when
   leadership changes outside combat. Names reserve space for it. Solo and
   unavailable leader data show no crown; the layout preview crowns its first row.

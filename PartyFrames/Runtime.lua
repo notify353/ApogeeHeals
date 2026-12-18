@@ -98,7 +98,10 @@ function R.Start()
             end
         end
         if event == "PLAYER_TARGET_CHANGED" then
-            A.View.RefreshPartyActions()
+            if R.suspended then return end
+            -- Paint both identities and values now, even with a roster refresh pending.
+            -- The queued pass reconciles target-of-target auras.
+            A.View.RefreshTarget(false)
             A.Buffs.CloseRecipient()
             A.View.RefreshTargetAuras()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton); A.Cleansing.HideTooltip()

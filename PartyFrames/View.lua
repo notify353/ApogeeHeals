@@ -496,7 +496,9 @@ function V.Create()
         createDebuffs(row)
         A.Buffs.Create(row)
         row:Hide()
-        RegisterStateDriver(row, "visibility", "[group:raid] hide; [@" .. unit .. ",exists] show; hide")
+        -- Keep the personal row even when the raid still exposes subgroup units.
+        local partyOnly = unit == "player" and "" or "[group:raid] hide; "
+        RegisterStateDriver(row, "visibility", partyOnly .. "[@" .. unit .. ",exists] show; hide")
         V.rows[i] = row
     end
     -- Separate immutable recipients share healing bindings, but not party buff scans.

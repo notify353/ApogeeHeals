@@ -55,4 +55,28 @@ m.units.targettarget.name = "Arriving Ally"
 m.Event("PLAYER_ENTERING_WORLD"); m.Flush()
 assert(rebuilds > before and alias.name.text == "Arriving Ally", "world entry reconciles current aliases")
 assert(alias.point == anchor and alias.attributes.unit == recipient, "combat refreshes preserve protected layout and recipient")
+-- Switch from enemy to friendly to no target before the pending roster paint.
+local player = a.View.rows[1]
+local playerAnchor, targetAnchor = player.point, target.point
+local playerClick, targetClick = player.attributes.type1, target.attributes.type1
+m.Event("GROUP_ROSTER_UPDATE")
+m.units.target = {name="Friendly", health=35, maxHealth=100, power=17, maxPower=100,
+    kind=0, connected=true, dead=false, auras={}}
+m.units.targettarget = nil
+m.Event("PLAYER_TARGET_CHANGED")
+assert(target.name.text == "Friendly" and target.health.value == 35 and target.power.value == 17)
+assert(alias.name.text == "" and alias.health.value == 0)
+m.units.target = nil
+m.Event("PLAYER_TARGET_CHANGED")
+assert(target.name.text == "" and target.health.value == 0 and target.power.value == 0)
+m.Flush()
+assert(target.name.text == "" and alias.name.text == "")
+m.units.player.dead = true
+m.Event("PLAYER_DEAD"); m.Flush()
+assert(player.status.text == "DEAD" and player.health.value == 0)
+m.units.player.dead = false
+m.Event("PLAYER_ALIVE"); m.Flush()
+assert(player.status.text == "" and player.health.value == m.units.player.health)
+assert(player.point == playerAnchor and player.attributes.unit == "player" and player.attributes.type1 == playerClick)
+assert(target.point == targetAnchor and target.attributes.unit == "target" and target.attributes.type1 == targetClick)
 print("PASS combat target event bursts: immediate health, coalesced auras, current aliases, unrelated-unit filtering and zoning")
