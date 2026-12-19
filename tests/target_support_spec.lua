@@ -3,7 +3,6 @@ local row=a.View.target
 assert(#a.View.rows==5 and #a.View.supportRows==6)
 assert(row.supportFrame.template=="SecureHandlerStateTemplate")
 assert(row.supportFrame.driver=="[@target,help,nodead] show; hide")
-assert(not a.View.targetTarget.supportFrame and not a.View.targetTarget.buffButtons)
 assert(not row.auraButtons and not row.drinkTimer)
 assert(row.debuffContainer.unit=="target" and row.cleanseIndicator.unit=="target")
 assert(row.debuffContainer.parent==row.supportFrame and row.cleanseIndicator.parent==row.supportFrame)

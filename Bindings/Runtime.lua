@@ -183,9 +183,7 @@ function B.Apply()
     if A.Runtime.suspended then B.pending = true; return end
     B.pending = nil
     local retry = false
-    local recipients = { unpack(A.View.rows) }
-    recipients[#recipients + 1] = A.View.target
-    recipients[#recipients + 1] = A.View.targetTarget
+    local recipients = A.View.supportRows
     for _, frame in ipairs(recipients) do
         frame:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp", "Button4Up", "Button5Up")
         frame:SetScript("PostClick", B.Feedback)

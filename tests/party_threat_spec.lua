@@ -29,7 +29,7 @@ local amber, red = "1,0.67,0.14,1", "0.96,0.22,0.25,1"
 assert(not color(rows[1]) and not color(rows[5]), "zero/missing threat is blank")
 assert(color(rows[2]) == amber and color(rows[3]) == red and color(rows[4]) == red,
     "elevated threat is amber; both tanking states are red")
-assert(not view.target.partyThreat and not view.targetTarget.partyThreat, "party-only feature")
+assert(not view.target.partyThreat, "party-only feature")
 assert(a.db.threatEnabled ~= true, "party indicator is independent of disabled tank display")
 local row = rows[2]
 local anchor, recipient, hit = row.point, row.attributes.unit, row.hitRectInsets

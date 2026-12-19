@@ -13,7 +13,6 @@ for _,recipient in ipairs(a.View.supportRows) do
     assert(recipient.hitRectInsets[1]==strip.width)
     assert(strip.width>=recipient.classStrip.width)
 end
-assert(a.View.targetTarget.hitRectInsets[1]==a.Style.classStripHitWidth,"Every unit rail excludes healing")
 for _,button in ipairs({"LeftButton","RightButton","MiddleButton","Button4","Button5"}) do
     row.buffStrip.scripts.OnClick(row.buffStrip,button,true)
     assert(not a.Buffs.recipientRow,"Mouse-down never opens or casts")

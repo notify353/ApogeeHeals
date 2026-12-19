@@ -28,7 +28,7 @@ local function fail(reason)
         A.ThreatView.root,A.ThreatDiagnostics.root,A.Buffs.timerDriver,
         A.EraPartyAuras and A.EraPartyAuras.driver}) do stopFrame(frame) end
     for _, row in pairs(A.View.rows or {}) do stopFrame(row) end
-    stopFrame(A.View.target); stopFrame(A.View.targetTarget)
+    stopFrame(A.View.target)
     pcall(A.Buffs.Stop)
     pcall(A.Settings.Refresh)
     print("Apogee Heals: initialization failed; reload to recover. " .. tostring(reason))

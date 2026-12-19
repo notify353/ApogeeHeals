@@ -58,14 +58,14 @@ function D.ShowTooltip(row)
     if not ok then D.HideTooltip(row) end
 end
 function D.CreateTooltip(row, preview)
-    if preview or row.unit == "target" or row.unit == "targettarget" then return end
+    if preview or row.unit == "target" then return end
     row.drinkIcon:EnableMouse(true)
     row.drinkIcon:SetScript("OnEnter", function() D.ShowTooltip(row) end)
     row.drinkIcon:SetScript("OnLeave", function() D.HideTooltip(row) end)
     row.drinkIcon:SetScript("OnHide", function() D.HideTooltip(row) end)
 end
 function D.CreateTimer(row, preview)
-    if preview or row.unit == "target" or row.unit == "targettarget"
+    if preview or row.unit == "target"
         or not C_DurationUtil or not C_DurationUtil.CreateDurationTextBinding
         or not C_StringUtil or not C_StringUtil.CreateNumericRuleFormatter then return end
     local text = A.Style.Text(row.drinkIcon, 8)

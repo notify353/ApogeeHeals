@@ -1,6 +1,6 @@
 local m=dofile("tests/mock.lua").New();local a=m.Start()
 local E=a.BindingEditor
-local recipients={unpack(a.View.rows)};recipients[#recipients+1]=a.View.target;recipients[#recipients+1]=a.View.targetTarget
+local recipients={unpack(a.View.rows)};recipients[#recipients+1]=a.View.target
 -- Feedback never creates or opens an editor as a side effect.
 a.View.target.scripts.PostClick(a.View.target,"LeftButton",false)
 assert(E.frame==nil)
@@ -43,5 +43,5 @@ E.Open();m.combat=true;C_Timer.After=nativeTimer
 m.Event("PLAYER_REGEN_DISABLED");m.Flush()
 a.View.target.scripts.PostClick(a.View.target,"LeftButton",false)
 assert(not E.frame.shown and not E.buttons["1"].inputFlash.shown)
-assert(a.View.target.attributes.unit=="target" and a.View.targetTarget.attributes.unit=="targettarget")
+assert(a.View.target.attributes.unit=="target")
 print("PASS matching Keybinds input flash, all recipients/modifiers, rapid presses, hidden editor and native action isolation")

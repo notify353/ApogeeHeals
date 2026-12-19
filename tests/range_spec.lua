@@ -90,13 +90,13 @@ a.View.RefreshRange();assert(row.health.alpha==0.7)
 UnitDistanceSquared=nil;a.View.RefreshRange();assert(row.health.alpha==0.7)
 assert(a.View.rows[1].health.alpha==1) -- Self never fades for an unknown check.
 -- Each fixed recipient recovers independently, including during combat polling.
-m.units.target=m.units.party1;m.units.targettarget=m.units.party1
+m.units.target=m.units.party1
 UnitDistanceSquared=function(unit) return unit=="target" and 10000 or 900,true end
 m.combat=true
 local reads=m.auraReads
 a.Runtime.driver.scripts.OnUpdate(nil,0.2)
 assert(row.health.alpha==1 and a.View.target.health.alpha==0.45
-    and a.View.targetTarget.health.alpha==1 and m.auraReads==reads)
+    and m.auraReads==reads)
 UnitDistanceSquared=function() return 10000,true end
 a.Runtime.driver.scripts.OnUpdate(nil,0.2);assert(row.health.alpha==0.45)
 UnitDistanceSquared=function() return nil,false end
@@ -108,10 +108,10 @@ a.db.bindings["1"]=700002;a.Bindings.Apply();a.View.RefreshRange()
 assert(a.Bindings.rangeSpell==700001 and row.health.alpha==0.45 and row.attributes.spell1==700001)
 m.combat=false;m.Event("PLAYER_REGEN_ENABLED");m.Flush()
 assert(a.Bindings.rangeSpell==700002 and row.health.alpha==1)
--- Target recipients are independent too; polling does not scan auras.
-m.units.target=m.units.party1;m.units.targettarget=m.units.party1
+-- The target has independent range checks; polling does not scan auras.
+m.units.target=m.units.party1
 C_Spell.IsSpellInRange=function(id,unit) return unit~="target" end
-a.View.RefreshRange();assert(a.View.target.health.alpha==0.45 and a.View.targetTarget.health.alpha==1)
+a.View.RefreshRange();assert(a.View.target.health.alpha==0.45)
 local reads=m.auraReads;a.Runtime.driver.scripts.OnUpdate(nil,0.2);assert(m.auraReads==reads)
 -- Non-caster/no left spell gets inclusive 40-yard proximity, even with right heal.
 m.units.player.class="WARRIOR";a.db.bindings={};a.Bindings.Apply()

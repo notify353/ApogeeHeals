@@ -22,7 +22,7 @@ local source=read("Blizzard_AuraContainer/Blizzard_AuraContainerUtil.lua")
 execute(definition(source,"AuraContainerUtil.CanApplyIdentityCandidateFilters"),env)
 execute(definition(source,"AuraContainerUtil.DoesAuraPassCandidateFilters"),env)
 local filter=env.AuraContainerUtil.DoesAuraPassCandidateFilters
-for _, unit in ipairs({"player","party1","party2","party3","party4","target","targettarget"}) do
+for _, unit in ipairs({"player","party1","party2","party3","party4","target"}) do
     assert(filter(unit,{isHelpful=true,spellId=139},{includeSpellIDs={[139]=true}}))
     assert(not filter(unit,{isHelpful=true,spellId=17},{includeSpellIDs={[139]=true}}))
     assert(filter(unit,{isHelpful=true,spellId=774},{includeSpellIDs={[774]=true}}))
@@ -44,7 +44,7 @@ for _, unit in ipairs({"player","party1","party2","party3","party4","target","ta
 end
 friendly=false
 assert(not filter("target",{isHelpful=true,spellId=139},{includeSpellIDs={[139]=true}}))
-assert(not filter("targettarget",{isHelpful=true,spellId=774},{includeSpellIDs={[774]=true}}))
+assert(not filter("target",{isHelpful=true,spellId=774},{includeSpellIDs={[774]=true}}))
 -- Native filter dispatch receives exactly the player-only filter unchanged.
 execute(definition(source,"AuraContainerUtil.ShouldIncludeAuraForFilterString"),env)
 for _, expectedFilter in ipairs({"HELPFUL|PLAYER","HARMFUL|PLAYER"}) do

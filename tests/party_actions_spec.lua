@@ -26,7 +26,6 @@ local row = a.View.target
 local follow, inspect, talents = unpack(row.partyActions)
 local function click(button, mouse) button.scripts.OnClick(button, mouse or "LeftButton") end
 for _, party in ipairs(a.View.rows) do assert(not party.partyActions) end
-assert(not a.View.targetTarget.partyActions)
 assert(follow.propagateMouseClicks == false and inspect.propagateMouseClicks == false)
 assert(a.View.targetActions.driver == "[combat] hide; [@target,help,exists] show; hide")
 assert(a.View.targetActions.point[2] == row.health and a.View.targetActions.point[3] == "RIGHT")

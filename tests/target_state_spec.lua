@@ -1,7 +1,7 @@
 local m = dofile("tests/mock.lua").New()
 local a = m.Start()
-for _, unit in ipairs({"target", "targettarget"}) do
-    local row = unit == "target" and a.View.target or a.View.targetTarget
+do
+    local unit, row = "target", a.View.target
     local nameWidth, anchor = row.name.width, row.point
     m.units[unit] = {name="Long Selected Creature Name", health=80, maxHealth=100,
         power=50, maxPower=100, kind=0, level=6, connected=true, dead=false, auras={}}
@@ -12,12 +12,12 @@ for _, unit in ipairs({"target", "targettarget"}) do
     m.combat = true
     -- Death must update immediately, before the range poll, even with stale resource data.
     m.units[unit].dead = true
-    if row.cast then row.cast:SetAlpha(1) end
+    row.cast:SetAlpha(1)
     m.Event("UNIT_HEALTH", unit)
     assert(row.name.shown and row.name.text == m.units[unit].name and row.level.shown)
     assert(row.status.text == "DEAD" and row.name.width == nameWidth - 30)
     assert(row.health.value == 0 and row.power.value == 0)
-    assert(not row.cast or row.cast.alpha == 0)
+    assert(row.cast.alpha == 0)
     a.View.RefreshRange()
     assert(row.name.shown and row.status.text == "DEAD" and row.health.alpha == 1)
     assert(row.point == anchor and row.attributes.unit == unit)

@@ -57,7 +57,6 @@ for _, case in ipairs(cases) do
     assert(active(a.View.target)==0,"Friendly NPCs and pets receive no catalog buff suggestions")
     assert(active(a.View.rows[2])==case.party,"Party buff suggestions remain unchanged")
     m.targetNPC=false; a.Buffs.Refresh(); assert(active(a.View.target)==case.party)
-    assert(not a.View.targetTarget.upkeepButtons)
     C_Spell.SpellHasRange=function() return true end
     C_Spell.IsSpellInRange=function() return false end
     a.Buffs.Refresh()

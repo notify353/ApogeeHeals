@@ -1,3 +1,13 @@
+## Single selected target - 2026-12-18
+
+This supersedes earlier target-of-target references and recipient counts.
+The six fixed healing recipients are player, party1 through party4 and
+target. All group modes use the same target bar. No second target row,
+UNIT_TARGET subscription or alias polling remains. The drag handle offset
+reserves one target row and the existing gap above the player. No new API
+calls or saved settings. The owner deferred current export verification
+until before CurseForge deployment. Live acceptance is pending.
+
 ## Priest shield countdown - 2026-12-13
 
 Forever 71346 uses C_Secrets.GetSpellAuraSecrecy(6788) and

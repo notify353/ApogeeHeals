@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-18
+
+- Remove the target-of-target bar in every group mode. Keep the selected target and its healing clicks in place.
+
 ## Unreleased - 2026-12-17
 
 - Restore range fading during combat after zoning, refresh player and target values on arrival, and combine repeated roster aura updates within a frame.

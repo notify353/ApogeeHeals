@@ -12,7 +12,7 @@ end
 local source = read("Blizzard_FrameXML/SecureTemplates.lua")
 local m = dofile("tests/mock.lua").New(); local a = m.Start()
 local recipients = {unpack(a.View.rows)}
-recipients[#recipients+1]=a.View.target; recipients[#recipients+1]=a.View.targetTarget
+recipients[#recipients+1]=a.View.target
 local env = setmetatable({}, {__index = _G})
 local invoked, targeted = 0, nil
 env.SecureButton_GetAttribute = function(frame, key) return frame.attributes[key] end
@@ -28,7 +28,7 @@ local chunk = assert(loadstring(code)); setfenv(chunk, env); chunk()
 for _, row in ipairs(recipients) do
     assert(env.SecureActionButton_OnClick(row, "LeftButton", false) == true)
 end
-assert(invoked == 7)
+assert(#recipients == 6 and invoked == #recipients)
 local action = assert(source:match("SECURE_ACTIONS%.target%s*=%s*(function.-\n    end);"))
 env.SpellIsTargeting = function() return false end
 env.CursorHasItem = function() return false end
@@ -114,7 +114,7 @@ present.party1=true; resolve(frame, "state-visibility", a.View.rows[2].driver); 
 present.party1=nil; resolve(frame, "state-visibility", a.View.rows[2].driver); assert(not frame.shown)
 -- The subgroup tokens may still exist in a raid or battleground.
 for i = 1, 4 do present["party"..i] = true end
-present.target, present.targettarget = true, true
+present.target = true
 for _, inRaid in ipairs({false, true, false}) do
     raid = inRaid
     for _, row in ipairs(recipients) do

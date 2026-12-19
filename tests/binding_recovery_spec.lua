@@ -32,7 +32,7 @@ local function setup(defaults)
     end
     m.addon = a; m.Event("ADDON_LOADED", name); m.Flush()
     local rows = {unpack(a.View.rows)}
-    rows[#rows+1] = a.View.target; rows[#rows+1] = a.View.targetTarget
+    rows[#rows+1] = a.View.target
     return m, a, state, rows
 end
 local function expect(rows, active)

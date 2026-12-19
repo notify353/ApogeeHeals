@@ -64,7 +64,7 @@ end
 -- All other frames keep the active resource, even when they alias the player.
 local ordinaryPower, ordinaryMax = UnitPower, UnitPowerMax
 UnitIsUnit = function() return true end
-for _, row in ipairs({a.View.rows[2],a.View.rows[3],a.View.rows[4],a.View.rows[5],a.View.target,a.View.targetTarget}) do
+for _, row in ipairs({a.View.rows[2],a.View.rows[3],a.View.rows[4],a.View.rows[5],a.View.target}) do
     local u={name="Druid",class="DRUID",health=80,maxHealth=100,
         connected=true,dead=false,kind=3,power=70,maxPower=100,mana=140,maxMana=200,auras={}}
     m.units[row.unit]=u

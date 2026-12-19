@@ -25,7 +25,7 @@ test("amount, consumption, replacement, full health, overflow and incoming heals
 end)
 test("fixed clipped geometry, stripes, name/HoT layers and mouse pass-through", function()
     local m=Mock.New(); local a=m.Start()
-    for _, row in ipairs({a.View.rows[1],a.View.target,a.View.targetTarget}) do
+    for _, row in ipairs({a.View.rows[1],a.View.target}) do
         local out,inside=unpack(row.incoming.shields)
         assert(row.health.clipsChildren)
         assert(out.point[2] == row.health.fill and out.point[3] == "TOPRIGHT")
@@ -60,17 +60,17 @@ test("all casters, friendly targets, hostility changes and event filtering", fun
     local m=Mock.New(); local a=m.Start()
     m.units.party1={name="Friend",health=90,maxHealth=100,power=0,maxPower=100,kind=0,
         connected=true,dead=false,auras={},absorbs=25}
-    m.units.target=m.units.party1; m.units.targettarget=m.units.party1
+    m.units.target=m.units.party1
     m.Event("GROUP_ROSTER_UPDATE"); m.Event("UNIT_ABSORB_AMOUNT_CHANGED","party1"); m.Flush()
-    fill(a.View.rows[2],25,true); fill(a.View.target,25,true); fill(a.View.targetTarget,25,true)
+    fill(a.View.rows[2],25,true); fill(a.View.target,25,true)
     m.units.target.absorbs=40; m.Event("UNIT_ABSORB_AMOUNT_CHANGED","target")
-    fill(a.View.target,40,true); fill(a.View.targetTarget,40,true)
+    fill(a.View.target,40,true)
     m.units.target.hostile=true; m.Event("UNIT_FACTION","target"); m.Flush()
-    clear(a.View.target); clear(a.View.targetTarget)
+    clear(a.View.target)
     m.Event("UNIT_ABSORB_AMOUNT_CHANGED","raid1"); assert(#m.timers == 0)
     m.units.party1=nil; m.Event("GROUP_ROSTER_UPDATE"); m.Flush(); clear(a.View.rows[2])
-    m.units.target=nil; m.units.targettarget=nil; m.Event("PLAYER_TARGET_CHANGED"); m.Flush()
-    clear(a.View.target); clear(a.View.targetTarget)
+    m.units.target=nil; m.Event("PLAYER_TARGET_CHANGED"); m.Flush()
+    clear(a.View.target)
 end)
 test("removal, death, disconnect, sample failure, zoning and recovery", function()
     local m=Mock.New(); local a=m.Start(); local row=a.View.rows[1]

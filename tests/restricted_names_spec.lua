@@ -1,10 +1,10 @@
 local m=dofile("tests/mock.lua").New()
 m.units.target={name="Enemy",health=50,maxHealth=100,power=0,maxPower=0,kind=0,auras={}}
-m.units.targettarget={name="Tank",health=80,maxHealth=100,power=0,maxPower=0,kind=0,auras={}}
 local a=m.Start()
 local secretName,secretSurname=m.Secret(),m.Secret()
 m.combat=true
-for _, row in ipairs({a.View.target,a.View.targetTarget}) do
+do
+    local row=a.View.target
     local anchor,attributes=row.point,row.attributes
     local label=row.name
     local formatted=label.SetFormattedText

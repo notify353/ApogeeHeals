@@ -239,21 +239,19 @@ do not complete any of these checks.
 - Both controls are disabled in combat; entering combat with confirmation open
   must prevent a later acceptance from resetting data or protected actions.
 
-## Target of target â€” pending live acceptance
+## Single target bar - pending live acceptance
 
-- Select a target with a friendly or hostile target. Verify the matching-width row
-  appears above your target, left-aligned with a small gap and Target's target label.
-- Change the selected target's target, damage/heal it and check timely identity,
-  health and power updates; repeat in combat. Clear either target and confirm the
-  row and label disappear without stale data, then reappear with current data.
-- Verify selecting yourself, dead/no-power units, NPC names, players and raid use.
-  The target-of-target receives the shared healing assignments through native
-  actions; party range feedback and buff reminders remain separate.
+- Select a unit that has its own target. Verify only your selected target
+  appears above the player, including when that unit switches targets.
+- Repeat solo, in a party, in a raid and in a battleground. Clear and switch
+  targets in combat. Check health, power, casts and names follow your selection.
+- In preview, check the handle sits just above the target location. Drag near
+  the top edge and reload to check that the party anchor stays in place.
 
 ## Target healing bindings â€” pending live acceptance
 
-- Use a learned healing spell and a carried bandage on a friendly target and
-  target-of-target through their bars. Check plain/Shift/Ctrl with all five mouse
+- Use a learned healing spell and a carried bandage on a friendly target's bar.
+  Check plain/Shift/Ctrl with all five mouse
   buttons, correct recipient and one release action per click.
 - Repeat in combat, switch targets and have the target change its target. Verify
   immutable row recipients and no taint/blocked-action warnings.
@@ -264,7 +262,7 @@ do not complete any of these checks.
 
 ## Healing Mouse input feedback â€” pending live acceptance
 
-- Open Healing Mouse and click player, party, target and target-of-target bars.
+- Open Healing Mouse and click player, party and selected target bars.
   Verify the correct plain/Shift/Ctrl tile flashes blue briefly, matching Keybinds.
 - Test all five mouse buttons, rapid repeats, unavailable/empty assignments and
   bandages. The flash reports input, not success; native actions still fire once.
