@@ -390,7 +390,7 @@ local function buildRow(row, preview, first, width)
     row.name:SetSize(width - 22.5 - indicatorSpace, S.healthHeight)
     row.name:SetJustifyH("LEFT"); row.name:SetJustifyV("MIDDLE")
     row.name:SetShadowColor(0, 0, 0, 1); row.name:SetShadowOffset(1, -1)
-    row.status = S.Text(row.nameLayer, (row.unit == "target" or row.unit == "targettarget") and 6 or 8)
+    row.status = S.Text(row.nameLayer, row.unit == "target" and 6 or 8)
     row.status:SetPoint("CENTER", row.health, "CENTER", -indicatorSpace / 2, 0)
     row.status:SetSize(width - 8 - indicatorSpace, S.healthHeight)
     row.status:SetJustifyH("CENTER"); row.status:SetJustifyV("MIDDLE")
@@ -501,51 +501,35 @@ function V.Create()
         RegisterStateDriver(row, "visibility", partyOnly .. "[@" .. unit .. ",exists] show; hide")
         V.rows[i] = row
     end
-    -- Separate immutable recipients share healing bindings, but not party buff scans.
-    local function targetRow(unit)
-        local row = CreateFrame("Button", nil, V.root, "SecureActionButtonTemplate")
-        row.unit = unit
-        buildRow(row, false, false, S.targetWidth)
-        -- The status shares the name area, never the secure action icons.
-        row.targetNameWidth = row.name:GetWidth()
-        row.status:ClearAllPoints()
-        row.status:SetPoint("RIGHT", row.health, "RIGHT", unit == "target" and -36 or -4, 0)
-        row.status:SetSize(26, S.healthHeight)
-        row.status:SetJustifyH("RIGHT")
-        row:RegisterForClicks("LeftButtonUp")
-        row:SetAttribute("useOnKeyDown", false)
-        row:SetAttribute("unit", unit); row:SetAttribute("type1", "target")
-        row:Hide()
-        return row
-    end
-    V.target = targetRow("target")
-    V.target.supportFrame = CreateFrame("Frame", nil, V.target, "SecureHandlerStateTemplate")
-    V.target.supportFrame:SetAllPoints(V.target)
-    V.target.supportFrame:EnableMouse(false)
-    RegisterStateDriver(V.target.supportFrame, "visibility", "[@target,help,nodead] show; hide")
-    A.Cleansing.Create(V.target)
-    createDebuffs(V.target)
-    A.Buffs.Create(V.target)
+    local target = CreateFrame("Button", nil, V.root, "SecureActionButtonTemplate")
+    V.target = target
+    target.unit = "target"
+    buildRow(target, false, false, S.targetWidth)
+    -- The status shares the name area, never the secure action icons.
+    target.targetNameWidth = target.name:GetWidth()
+    target.status:ClearAllPoints()
+    target.status:SetPoint("RIGHT", target.health, "RIGHT", -36, 0)
+    target.status:SetSize(26, S.healthHeight)
+    target.status:SetJustifyH("RIGHT")
+    target:RegisterForClicks("LeftButtonUp")
+    target:SetAttribute("useOnKeyDown", false)
+    target:SetAttribute("unit", "target"); target:SetAttribute("type1", "target")
+    target:Hide()
+    target.supportFrame = CreateFrame("Frame", nil, target, "SecureHandlerStateTemplate")
+    target.supportFrame:SetAllPoints(target)
+    target.supportFrame:EnableMouse(false)
+    RegisterStateDriver(target.supportFrame, "visibility", "[@target,help,nodead] show; hide")
+    A.Cleansing.Create(target)
+    createDebuffs(target)
+    A.Buffs.Create(target)
     V.supportRows = {unpack(V.rows)}
-    V.supportRows[#V.supportRows + 1] = V.target
-    V.target:SetPoint("BOTTOMLEFT", V.rows[1], "TOPLEFT", 0, S.targetGap)
-    createTargetActions(V.target)
-    V.target.cast = bar(V.target, S.powerHeight, -(S.healthHeight + S.barGap), S.targetWidth)
-    V.target.cast:SetAlpha(0)
-    RegisterStateDriver(V.target, "visibility", "[@target,exists] show; hide")
-    V.targetTarget = targetRow("targettarget")
-    V.targetTarget:SetPoint("BOTTOMLEFT", V.target, "TOPLEFT", 0, S.targetTargetGap)
-    local elapsed = 0
-    V.targetTarget:SetScript("OnShow", function() elapsed = 0; V.RefreshTargetTarget() end)
-    V.targetTarget:SetScript("OnHide", function() elapsed = 0 end)
-    V.targetTarget:SetScript("OnUpdate", function(_, delta)
-        if A.Runtime.suspended then return end
-        elapsed = elapsed + delta
-        if elapsed < 0.2 then return end
-        elapsed = 0; V.RefreshTargetTarget()
-    end)
-    RegisterStateDriver(V.targetTarget, "visibility", "[@targettarget,exists] show; hide")
-    V.target:SetScript("OnShow", function() if not A.Runtime.suspended then V.RefreshTarget() end end)
+    V.supportRows[#V.supportRows + 1] = target
+    target:SetPoint("BOTTOMLEFT", V.rows[1], "TOPLEFT", 0, S.targetGap)
+    createTargetActions(target)
+    target.cast = bar(target, S.powerHeight, -(S.healthHeight + S.barGap), S.targetWidth)
+    target.cast:SetAlpha(0)
+    RegisterStateDriver(target, "visibility", "[@target,exists] show; hide")
+    target:SetScript("OnShow", function() if not A.Runtime.suspended then V.RefreshTarget() end end)
     A.Preview.Create(V.root, buildRow)
     V.handle = CreateFrame("Button", nil, UIParent)
     V.handle:SetScale(S.scale); V.handle:SetSize(S.width, 10)
@@ -607,18 +591,16 @@ function V.PaintRange(row, state)
 end
 function V.RefreshRange()
     V.RefreshPartyActions()
-    for _, row in ipairs(V.rows) do V.PaintRange(row, A.UnitAPI.State(row.unit)) end
-    for _, row in ipairs({V.target, V.targetTarget}) do
-        V.PaintRange(row, A.UnitAPI.State(row.unit))
-    end
+    for _, row in ipairs(V.supportRows) do V.PaintRange(row, A.UnitAPI.State(row.unit)) end
 end
-local function refreshTargetRow(row)
+function V.RefreshTargetValues()
+    local row = V.target
     A.UnitAPI.PaintTargetIdentity(row)
     local state = A.UnitAPI.State(row.unit)
     V.PaintRange(row, state)
     -- Unknown/restricted state must not prevent native health/power display.
     if A.Access.Read(UnitExists, row.unit) == false or state == "dead" or state == "offline" then
-        if row.cast then row.cast:SetAlpha(0) end
+        row.cast:SetAlpha(0)
         A.UnitAPI.Clear(row.health); A.UnitAPI.ClearRowPower(row)
         A.IncomingHeals.Clear(row.incoming)
         return
@@ -626,20 +608,12 @@ local function refreshTargetRow(row)
     if A.UnitAPI.PaintHealth(row.health, row.unit, V.curve) then
         A.IncomingHeals.Paint(row.incoming, row.unit)
     else A.IncomingHeals.Clear(row.incoming) end
-    local casting = row.cast and not A.Runtime.suspended and A.UnitAPI.PaintCast(row.cast, row.unit)
-    if row.cast then row.cast:SetAlpha(casting and 1 or 0) end
+    local casting = not A.Runtime.suspended and A.UnitAPI.PaintCast(row.cast, row.unit)
+    row.cast:SetAlpha(casting and 1 or 0)
     A.UnitAPI.PaintRowPower(row, casting)
 end
 function V.ClearTargetCast()
     V.target.cast:SetAlpha(0); A.UnitAPI.PaintRowPower(V.target)
-end
-function V.RefreshTargetTarget(refreshAuras)
-    if not A.Runtime.suspended then
-        refreshTargetRow(V.targetTarget)
-        -- Alias changes and the bounded poll reconcile native aura recipients.
-        -- Ordinary health/power/cast paints must not rebuild every aura group.
-        if refreshAuras ~= false then refreshRowHots(V.targetTarget) end
-    end
 end
 function V.RefreshTargetAuras()
     -- Only invoke the public inbound refresh; never inspect native aura state.
@@ -649,20 +623,16 @@ function V.RefreshTargetAuras()
     end
     refreshRowHots(V.target)
 end
-function V.RefreshTargetValues()
-    refreshTargetRow(V.target)
-end
-function V.RefreshTarget(refreshAuras)
+function V.RefreshTarget()
     V.RefreshPartyActions()
     V.RefreshTargetValues()
-    V.RefreshTargetTarget(refreshAuras)
 end
 function V.Refresh(reason)
     -- Arrival restores threat with RefreshHotActivity and defers aura scans
-    -- to the queued pass. A roster pass includes the alias in the full set.
+    -- to the queued pass.
     local arriving = reason == "arrival"
     if not arriving then V.RefreshPartyThreat() end
-    V.RefreshTarget(not arriving and reason ~= "roster")
+    V.RefreshTarget()
     local showIndicators = not InCombatLockdown() and not A.Runtime.suspended
     for _, row in ipairs(V.rows) do
         local state = A.UnitAPI.State(row.unit)

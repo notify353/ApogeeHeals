@@ -59,9 +59,9 @@ end
 for _, class in ipairs({"PRIEST", "DRUID", "SHAMAN"}) do
     local m, a, containers = fixture(class)
     local lanes=#expectedRanks[class]
-    assert(#containers==7*lanes and #a.View.hotContainers==7*lanes)
+    assert(#containers==6*lanes and #a.View.hotContainers==6*lanes)
     local rows = {unpack(a.View.rows)}
-    rows[#rows+1], rows[#rows+2] = a.View.target, a.View.targetTarget
+    rows[#rows+1] = a.View.target
     for index, row in ipairs(rows) do
       assert(#row.hotContainers==lanes)
       for lane, expected in ipairs(expectedRanks[class]) do
@@ -120,16 +120,13 @@ for _, class in ipairs({"PRIEST", "DRUID", "SHAMAN"}) do
     m.combat=true; m.Event("PLAYER_REGEN_DISABLED"); m.Flush()
     for _, c in ipairs(containers) do assert(c.enabled) end
     assertRefreshes(a.View.target, function() m.Event("PLAYER_TARGET_CHANGED"); m.Flush() end)
-    assertRefreshes(a.View.targetTarget, function()
-        a.View.targetTarget.scripts.OnUpdate(a.View.targetTarget,0.2)
-    end)
     local before = {}
     for _, c in ipairs(containers) do before[c] = c.refreshes or 0 end
     m.Event("UNIT_HEALTH", "player")
     for i = 1, 20 do m.Event("GROUP_ROSTER_UPDATE") end
     m.Flush()
     for _, c in ipairs(containers) do
-        assert(c.refreshes == before[c] + 1, "one roster pass per aura lane, including target-of-target")
+        assert(c.refreshes == before[c] + 1, "one roster pass per aura lane")
     end
     m.Event("PLAYER_LEAVING_WORLD")
     for _, c in ipairs(containers) do assert(not c.enabled) end
@@ -158,10 +155,10 @@ local _, _, absent = fixture("PRIEST", true)
 assert(#absent==0)
 for _, class in ipairs({"DRUID","PRIEST"}) do
     local m, a, failed = fixture(class, false, true)
-    assert(#failed==7*#expectedRanks[class] and a.startupState=="failed")
+    assert(#failed==6*#expectedRanks[class] and a.startupState=="failed")
     for _, c in ipairs(failed) do assert(not c.enabled) end
     m.Event("PLAYER_ENTERING_WORLD"); m.Flush()
     for _, c in ipairs(failed) do assert(not c.enabled) end
 end
 C_XMLUtil, C_AuraContainerUtil = oldXML, oldUtil
-print("PASS own HoT native configuration, seven fixed recipients, rank families, combat, preview, roster, target aliases, zoning and absent capabilities")
+print("PASS own HoT native configuration, six fixed recipients, rank families, combat, preview, roster, target changes, zoning and absent capabilities")

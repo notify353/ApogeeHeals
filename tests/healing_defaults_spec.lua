@@ -70,7 +70,7 @@ for _,class in ipairs({'WARRIOR','ROGUE','HUNTER','MAGE','WARLOCK'}) do
         assert(automatic and action.kind=='item' and action.id==1251)
         assert(next(a.db.bindings)==nil and not a.Bindings.rangeSpell)
         local recipients={unpack(a.View.rows)}
-        recipients[#recipients+1]=a.View.target; recipients[#recipients+1]=a.View.targetTarget
+        recipients[#recipients+1]=a.View.target
         for _,row in ipairs(recipients) do
             assert(row.attributes.type1=='item' and row.attributes.item1=='item:1251')
             assert(row.attributes.unit==row.unit and row.attributes.spell1==nil and row.attributes.macrotext1==nil)

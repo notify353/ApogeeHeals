@@ -55,7 +55,7 @@ function R.Start()
         "ROLE_CHANGED_INFORM", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_THREAT_LIST_UPDATE",
         "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_POWER_UPDATE", "UNIT_MAXPOWER",
         "UNIT_DISPLAYPOWER", "UNIT_FLAGS", "UNIT_CONNECTION", "UNIT_NAME_UPDATE",
-        "UNIT_LEVEL", "PLAYER_TARGET_CHANGED", "UNIT_FACTION", "UNIT_TARGET",
+        "UNIT_LEVEL", "PLAYER_TARGET_CHANGED", "UNIT_FACTION",
         "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_DELAYED",
         "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET", "UNIT_SPELLCAST_INTERRUPTED",
         "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
@@ -75,25 +75,17 @@ function R.Start()
         if event:match("^UNIT_") then
             if not A.Access.Readable(unit) then return end
             if unit ~= "player" and unit ~= "party1" and unit ~= "party2"
-                and unit ~= "party3" and unit ~= "party4" and unit ~= "target"
-                and unit ~= "targettarget" then return end
-            -- Native aura containers handle the event. The queued pass updates
-            -- the current recipients once, even if both target aliases fired.
+                and unit ~= "party3" and unit ~= "party4" and unit ~= "target" then return end
+            -- Native aura containers handle the event. Coalesce the remaining work.
             if event == "UNIT_AURA" and InCombatLockdown() then R.Request(); return end
-            if unit == "targettarget" then
-                A.View.RefreshTargetTarget(event == "UNIT_TARGET")
-                if event == "UNIT_AURA" then R.Request() end
-                return
-            end
             if unit == "target" then
                 if not R.suspended then
-                    -- Value changes need an immediate target paint, but do not
-                    -- change the target-of-target alias or out-of-combat controls.
+                    -- Paint values immediately without refreshing out-of-combat controls.
                     if (targetValues[event] or event:match("^UNIT_SPELLCAST_")) and InCombatLockdown() then
                         A.View.RefreshTargetValues()
                         return
                     end
-                    A.View.RefreshTarget(event == "UNIT_TARGET")
+                    A.View.RefreshTarget()
                     if event == "UNIT_AURA" or event == "UNIT_FACTION" or event == "UNIT_FLAGS"
                         or event == "UNIT_CONNECTION" then R.Request() end
                 end
@@ -102,9 +94,8 @@ function R.Start()
         end
         if event == "PLAYER_TARGET_CHANGED" then
             if R.suspended then return end
-            -- Paint both identities and values now, even with a roster refresh pending.
-            -- The queued pass reconciles target-of-target auras.
-            A.View.RefreshTarget(false)
+            -- Paint the new selection even with a roster refresh pending.
+            A.View.RefreshTarget()
             A.Buffs.CloseRecipient()
             A.View.RefreshTargetAuras()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton); A.Cleansing.HideTooltip()
@@ -128,7 +119,6 @@ function R.Start()
                 A.IncomingHeals.Clear(row.incoming)
             end
             A.IncomingHeals.Clear(A.View.target.incoming)
-            A.IncomingHeals.Clear(A.View.targetTarget.incoming)
             A.View.ClearTargetCast()
             A.Buffs.Stop()
             R.RangePolling()

@@ -5,9 +5,9 @@ a.View.Refresh();assert(row.name.text=="Jane Silver Moon")
 m.combat=true;m.Event("PLAYER_REGEN_DISABLED");m.Flush()
 assert(row.name.shown and row.name.text=="Jane Silver Moon")
 m.units.target={name="Anduin",surname="Wrynn",health=10,maxHealth=20,power=0,maxPower=0,kind=0,auras={}}
-m.units.targettarget={name="Élodie",surname="Dubois",health=10,maxHealth=20,power=0,maxPower=0,kind=0,auras={}}
 a.View.RefreshTarget();assert(a.View.target.name.text=="Anduin Wrynn")
-assert(a.View.targetTarget.name.text=="Élodie Dubois")
+m.units.target={name="Élodie",surname="Dubois",health=10,maxHealth=20,power=0,maxPower=0,kind=0,auras={}}
+a.View.RefreshTarget();assert(a.View.target.name.text=="Élodie Dubois")
 m.units.player.surname=m.Secret();a.View.Refresh();assert(row.name.text=="Jane")
 m.units.player.surname=nil;a.View.Refresh();assert(row.name.text=="Jane")
 m.units.player.surname="";a.View.Refresh();assert(row.name.text=="Jane")
@@ -28,4 +28,4 @@ if root and root~="" then
     assert(a.View.target.name.text==env.NameUtil.FormatUnitNameForDisplay("target"))
     print("PASS matching Camelot native name/surname composition")
 end
-print("PASS separate surnames on party and both target rows, combat and restricted identity guards")
+print("PASS separate surnames on party and selected target, combat and restricted identity guards")

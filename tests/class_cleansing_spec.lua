@@ -74,7 +74,7 @@ local instances = {}
 for _, case in ipairs(cases) do
     local m,a=fixture(case.class)
     instances[#instances+1]={m=m,a=a,case=case}
-    assert(#a.View.supportRows == 6 and not a.View.targetTarget.cleanseButtons)
+    assert(#a.View.supportRows == 6)
     assert(a.View.target.supportFrame.driver == "[@target,help,nodead] show; hide")
     for _, row in ipairs(a.View.supportRows) do
         local count=#case.ids

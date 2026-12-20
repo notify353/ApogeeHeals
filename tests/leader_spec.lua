@@ -5,7 +5,7 @@ UnitIsGroupLeader = function(unit) return unit == leader end
 local a = m.Start()
 local player, party = a.View.rows[1], a.View.rows[2]
 assert(not player.leader.shown, "solo must not show a leader")
-assert(not a.View.target.leader and not a.View.targetTarget.leader)
+assert(not a.View.target.leader)
 assert(a.Preview.rows[1].leader.shown and not a.Preview.rows[2].leader.shown)
 m.units.party1 = {name="Warrior", connected=true, dead=false, health=90, maxHealth=100, auras={}}
 m.Event("GROUP_ROSTER_UPDATE"); m.Flush()

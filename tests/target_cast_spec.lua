@@ -15,7 +15,6 @@ UnitChannelDuration = function(unit) assert(unit=="target"); return channelDurat
 local anchor, height = row.point, row.height
 assert(row.cast.width==row.power.width and row.cast.height==row.power.height)
 assert(row.cast.point[5]==row.power.point[5] and not row.cast.mouse)
-assert(a.View.targetTarget.cast==nil)
 a.View.RefreshTarget(); assert(row.cast.alpha==0 and row.power.alpha==1 and row.power.value==25)
 casting, castDuration = true, m.Secret()
 m.combat=true; m.Event("UNIT_SPELLCAST_START","target")

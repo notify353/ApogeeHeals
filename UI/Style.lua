@@ -2,7 +2,7 @@
 -- three full-thickness progress lanes below the centered names and role icons.
 local _, A = ...
 local S = { width = 112, healthHeight = 20, powerHeight = 5, barGap = 0.5,
-    rowGap = 2, scale = 2, targetTargetGap = 4,
+    rowGap = 2, scale = 2,
     background = { 0.06, 0.075, 0.1, 0.94 }, muted = { 0.65, 0.70, 0.78, 1 } }
 A.Style = S
 S.targetWidth = S.width
@@ -17,8 +17,8 @@ S.sideIconGap = 4 / S.scale
 S.sideIconY = -(S.clusterHeight - S.sideIconSize) / 2
 S.sideIconOffset = S.sideIconSize + 2 * S.sideIconGap
 S.targetGap = S.clusterHeight
--- Reserve both target rows and a separate drag handle above them.
-S.handleOffset = S.targetGap + 2 * S.clusterHeight + S.targetTargetGap + 2
+-- Reserve the target row and its drag handle.
+S.handleOffset = S.targetGap + S.clusterHeight + 2
 S.rowHeight = S.clusterHeight + S.rowGap
 S.stackHeight = S.rowHeight * 4 + S.clusterHeight
 function S.Background(parent)

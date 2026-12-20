@@ -172,7 +172,7 @@ guidance, native weapon displays, limitations and live acceptance checks.
 
 - Player-first vertical stack followed by party1 through party4. Player remains
   visible solo, in parties and in raids or battlegrounds. The four party rows
-  hide in raids. Target and target-of-target follow the selected units.
+  hide in raids. The target bar follows your selection in every group mode.
 - A small gold crown at the right of the party leader's health bar updates when
   leadership changes outside combat. Names reserve space for it. Solo and
   unavailable leader data show no crown; the layout preview crowns its first row.
@@ -188,9 +188,8 @@ guidance, native weapon displays, limitations and live acceptance checks.
   who know it. It does not detect roots/slows or show a matching-debuff glow.
   Food/drink sits immediately left of party/player bars; buff and resurrection
   buttons start one position farther left.
-- Target sits above the player with a full-row gap; target's target stays
-  closely above target. Both retain their size and align with the stack's left
-  edge. The drag handle sits above the pair; no helper caption is shown.
+- The selected target sits above the player with a full-row gap.
+  The drag handle sits directly above the target bar.
 - While the selected target casts, its power strip temporarily shows amber cast
   progress without adding height. Casts fill forward and channels drain backward;
   normal power returns when casting stops. Health and names remain visible.
@@ -223,7 +222,7 @@ guidance, native weapon displays, limitations and live acceptance checks.
 - A thin white strip inside the bottom of each friendly health bar counts down
   your own primary HoT: priest Renew, druid Rejuvenation or shaman Riptide,
   including all Classic Renew/Rejuvenation ranks and all three Forever Riptide
-  ranks. It covers self, party, target and target-of-target. Native aura filtering
+  ranks. It covers self, party and selected target. Native aura filtering
   excludes other healers; refresh/removal follows the actual aura. The strip
   does not replace power or cast bars, and adds no click action or setting.
   This display requires the client's native custom aura duration-bar capability;
@@ -510,7 +509,7 @@ the original copyright notice is retained in LICENSE.
 Reset positions and Factory reset are grouped last in Settings, in that order,
 with matching button dimensions and spacing across Heals and Keybinds.
 
-Healing Mouse assignments also apply to the target and target-of-target bars,
+Healing Mouse assignments also apply to the selected target bar,
 including learned class defaults, plain/Shift/Ctrl mouse clicks and bandages.
 Each click uses that bar's recipient; native game restrictions decide whether
 its spell or item can be used. Changes to assignments remain locked in combat.

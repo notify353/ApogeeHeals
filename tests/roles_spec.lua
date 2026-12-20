@@ -10,7 +10,7 @@ assert(player.roleIcon.shown and player.roleIcon.atlas == "roleicon-tiny-healer"
 assert(party.roleIcon.shown and party.roleIcon.atlas == "roleicon-tiny-tank")
 assert(party.leader.shown, "role and crown must coexist")
 assert(player.name.point[4] + player.name.width < player.health.width - 20)
-assert(not a.View.target.roleIcon and not a.View.targetTarget.roleIcon)
+assert(not a.View.target.roleIcon)
 for i, atlas in ipairs({"roleicon-tiny-healer", "roleicon-tiny-tank", "roleicon-tiny-dps"}) do
     assert(a.Preview.rows[i].roleIcon.atlas == atlas)
 end

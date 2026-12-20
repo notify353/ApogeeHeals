@@ -100,7 +100,7 @@ local instances = {}
 for class, expected in pairs(cases) do
     local m,a=fixture(class)
     instances[#instances+1]={m=m,a=a}
-    assert(#a.View.supportRows==6 and not a.View.targetTarget.debuffContainer)
+    assert(#a.View.supportRows==6)
     for _,row in ipairs(a.View.supportRows) do
         assert(row.fixedDebuffs and row.cleanseSlotCount==5 and #row.cleanseButtons==4)
         local icons, highlights = row.debuffContainer, row.cleanseIndicator

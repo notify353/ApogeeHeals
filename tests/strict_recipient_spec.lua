@@ -9,7 +9,7 @@ C_SpellBook = {IsSpellInSpellBook=function() return true end, IsSpellKnown=funct
 local a = m.Start()
 assert(a.Bindings.Put("1",2050) and a.Bindings.Put("2",2052))
 local recipients = {unpack(a.View.rows)}
-recipients[#recipients+1]=a.View.target; recipients[#recipients+1]=a.View.targetTarget
+recipients[#recipients+1]=a.View.target
 for _,row in ipairs(recipients) do
     assert(row.attributes.type1=="macro" and row.attributes.type2=="macro")
     assert(row.attributes.macrotext1=="/cast [@"..row.unit..",exists,help] Lesser Heal(Rank 1)\n/stopspelltarget")

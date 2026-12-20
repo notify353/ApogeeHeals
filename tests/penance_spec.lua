@@ -30,7 +30,7 @@ local function setup(saved)
     _G[name.."DB"]=saved or {bindings={},defaultSpells={enabled=false,time=1,serial=0}}
     m.addon=a; m.Event("ADDON_LOADED",name); m.Flush()
     local rows={unpack(a.View.rows)}
-    rows[#rows+1]=a.View.target; rows[#rows+1]=a.View.targetTarget
+    rows[#rows+1]=a.View.target
     return m,a,state,rows
 end
 local m,a,state,rows=setup()
@@ -106,4 +106,4 @@ state.known=true; m.Event("SPELLS_CHANGED")
 local saved=a.db
 local _,reloaded=setup(saved)
 assert(reloaded.db.bindings["1"]==ranks[4] and reloaded.View.rows[1].attributes.spell1==ranks[4])
-print("PASS Penance: four Forever ranks, editor drop, 15 slots/seven recipients, friendly-only exact ranks, strict rejection, recovery, combat and reload")
+print("PASS Penance: four Forever ranks, editor drop, 15 slots/six recipients, friendly-only exact ranks, strict rejection, recovery, combat and reload")
