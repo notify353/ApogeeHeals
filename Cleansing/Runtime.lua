@@ -53,6 +53,21 @@ function P.HideTooltip()
     if P.tooltip and GameTooltip:IsOwned(P.tooltip) then GameTooltip:Hide() end
     P.tooltip = nil
 end
+-- Only the addon-owned configuration is stable. Native visibility and
+-- restricted aura state continue to change independently during combat.
+local function visibility(frame, condition)
+    if frame.cleanseVisibility == condition then return end
+    RegisterStateDriver(frame, "visibility", condition)
+    frame.cleanseVisibility = condition
+end
+local function setSpell(button, id)
+    if not button.cleanseConfigured or button.spell ~= id then
+        button:SetAttribute("type1", id and "spell" or "")
+        button:SetAttribute("spell1", id)
+        button.spell, button.cleanseConfigured = id, true
+    end
+    visibility(button, id and "show" or "hide")
+end
 -- Fixed recipients and release-only clicks are shared by both renderers.
 local function configureClick(button, unit)
     button:SetAttribute("unit", unit); button:SetAttribute("useOnKeyDown", false)
@@ -114,7 +129,7 @@ local function createFixed(row)
     end
     local icons, highlights = container(), container()
     if not icons or not highlights then gate:Hide(); return false end
-    RegisterStateDriver(gate, "visibility", "[@" .. row.unit .. ",help,nodead] show; hide")
+    visibility(gate, "[@" .. row.unit .. ",help,nodead] show; hide")
     row.fixedDebuffs, row.cleanseButtons = true, {}
     row.fixedDebuffGate = gate
     row.debuffContainer, row.cleanseIndicator = icons, highlights
@@ -309,15 +324,12 @@ function P.Refresh()
             -- addon code cannot restore cleared spell attributes in combat.
             local condition = (A.View.unlocked or A.Runtime.suspended) and "[combat,@" or "[@"
             local failed = A.startupState == "failed"
-            RegisterStateDriver(row.fixedDebuffGate, "visibility", failed and "hide"
+            visibility(row.fixedDebuffGate, failed and "hide"
                 or condition .. row.unit .. ",help,nodead] show; hide")
             local freedom = row.freedomButton
             local freedomEnabled = freedomInfo ~= nil and freedomInfo ~= false and not failed
-            freedom.spell = freedomEnabled and 1044 or nil
+            setSpell(freedom, freedomEnabled and 1044 or nil)
             freedom.icon:SetTexture(freedomEnabled and freedomInfo.iconID or nil)
-            freedom:SetAttribute("type1", freedomEnabled and "spell" or "")
-            freedom:SetAttribute("spell1", freedom.spell)
-            RegisterStateDriver(freedom, "visibility", freedomEnabled and "show" or "hide")
             for index, button in ipairs(row.cleanseButtons) do
                 local kind, result = dispelTypes[index]
                 for spellIndex, spell in ipairs(spells or {}) do
@@ -326,12 +338,12 @@ function P.Refresh()
                     end
                 end
                 local enabled = result ~= nil and not failed
-                button.spell = enabled and result.id or nil
-                button:SetAttribute("type1", enabled and "spell" or "")
-                button:SetAttribute("spell1", button.spell)
-                RegisterStateDriver(button, "visibility", enabled and "show" or "hide")
-                row.cleanseIndicator:SetAuraSlotCandidateFilters(kind,
-                    {includeDispelTypes=enabled and {[kind]=true} or {}})
+                setSpell(button, enabled and result.id or nil)
+                if button.filterEnabled ~= enabled then
+                    row.cleanseIndicator:SetAuraSlotCandidateFilters(kind,
+                        {includeDispelTypes=enabled and {[kind]=true} or {}})
+                    button.filterEnabled = enabled
+                end
             end
             hasGlow, hasFixed = true, true
         elseif row.cleanseButtons then
@@ -340,15 +352,15 @@ function P.Refresh()
                 local result = row.cleanseSpells == spells and resolved[index] or nil
                 local info = result and result.info
                 local enabled = info ~= nil and not A.View.unlocked
-                button.spell = enabled and result.id or nil
+                setSpell(button, enabled and result.id or nil)
                 button.icon:SetTexture(info and info.iconID)
-                button:SetAttribute("type1", enabled and "spell" or "")
-                button:SetAttribute("spell1", button.spell)
-                RegisterStateDriver(button, "visibility", enabled and "show" or "hide")
                 if row.cleanseIndicator then
                     hasGlow = true
-                    row.cleanseIndicator:SetAuraSlotCandidateFilters(spell.key,
-                        {includeDispelTypes = enabled and spell.types or {}})
+                    if button.filterEnabled ~= enabled then
+                        row.cleanseIndicator:SetAuraSlotCandidateFilters(spell.key,
+                            {includeDispelTypes = enabled and spell.types or {}})
+                        button.filterEnabled = enabled
+                    end
                 end
             end
         end

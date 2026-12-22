@@ -1,28 +1,39 @@
 local _, A = ...
 local R = {}
 A.Runtime = R
-function R.Request()
-    if R.suspended or R.pending then return end
+-- Queue only public, fixed unit tokens. A roster or lifecycle event always
+-- upgrades the pending pass, regardless of which event arrived first.
+local dirty, full, generation = nil, false, 0
+local function schedule()
+    if R.pending then return end
     R.pending = true
+    local world = generation
     C_Timer.After(0, function()
-        R.pending = false
+        if world ~= generation then return end
+        local units, all, roster = dirty, full, R.rosterPending
+        dirty, full, R.pending, R.rosterPending = nil, false, false, nil
         if R.suspended then return end
-        local roster = R.rosterPending
-        R.rosterPending = nil
-        A.View.Refresh(roster and "roster" or nil)
-        A.Buffs.Refresh(); A.Cleansing.Refresh()
+        if all or (units and not InCombatLockdown()) then
+            A.View.Refresh(roster and "roster" or nil)
+            A.Buffs.Refresh(); A.Cleansing.Refresh()
+        elseif units then
+            A.View.RefreshCombatUnits(units)
+        else
+            A.View.RefreshPartyThreat()
+        end
     end)
 end
+function R.Request(unit)
+    if R.suspended then return end
+    if not unit then full = true
+    elseif not full then
+        dirty = dirty or {}
+        dirty[unit] = true
+    end
+    schedule()
+end
 function R.RequestPartyThreat()
-    -- A queued full refresh already reads the five threat recipients.
-    if R.suspended or A.View.unlocked or R.pending or R.partyThreatPending then return end
-    R.partyThreatPending = true
-    C_Timer.After(0, function()
-        R.partyThreatPending = false
-        -- Read fresh fixed recipients at dispatch, never cache threat values or
-        -- event units. The view also checks world/preview state before reading.
-        if not R.pending then A.View.RefreshPartyThreat() end
-    end)
+    if not R.suspended and not A.View.unlocked then schedule() end
 end
 function R.RangePolling()
     if not R.driver then return end
@@ -76,8 +87,10 @@ function R.Start()
             if not A.Access.Readable(unit) then return end
             if unit ~= "player" and unit ~= "party1" and unit ~= "party2"
                 and unit ~= "party3" and unit ~= "party4" and unit ~= "target" then return end
-            -- Native aura containers handle the event. Coalesce the remaining work.
-            if event == "UNIT_AURA" and InCombatLockdown() then R.Request(); return end
+            -- Native aura containers own the scan. Target values and casts
+            -- still paint immediately below. Other units share one frame pass.
+            if (event == "UNIT_AURA" or (unit ~= "target" and targetValues[event]))
+                and InCombatLockdown() then R.Request(unit); return end
             if unit == "target" then
                 if not R.suspended then
                     -- Paint values immediately without refreshing out-of-combat controls.
@@ -101,6 +114,9 @@ function R.Start()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton); A.Cleansing.HideTooltip()
             A.Buffs.Paint(A.View.target, {}); A.Buffs.PaintBlessings(A.View.target, {}, 0)
             A.Buffs.PaintCatalog(A.View.target, {}, 0, 0)
+            -- Selection and native aura slots are already current. Combat
+            -- has no reminder scans to run for the other five recipients.
+            if InCombatLockdown() then R.RequestPartyThreat(); return end
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             A.Buffs.OnCast(unit, spellID)
         elseif event == "GROUP_ROSTER_UPDATE" then
@@ -110,7 +126,8 @@ function R.Start()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton)
         elseif event == "PLAYER_LEAVING_WORLD" then
             R.suspended, A.Buffs.suspended = true, true
-            R.rosterPending = nil
+            generation = generation + 1
+            dirty, full, R.pending, R.rosterPending = nil, false, false, nil
             A.View.RefreshHotActivity()
             A.View.RefreshPartyActions()
             for _, row in ipairs(A.View.rows) do

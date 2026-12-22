@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-21
+
+- Refresh affected combat rows together, keep target selection immediate and discard callbacks from previous zones. Reuse unchanged cleanse actions, visibility rules and aura filters.
+
 ## Unreleased - 2026-12-19
 
 - Recognize reviewed Forever build 71542 at startup. Required API checks still apply.

@@ -627,49 +627,69 @@ function V.RefreshTarget()
     V.RefreshPartyActions()
     V.RefreshTargetValues()
 end
+local function paintPartyRow(row, showIndicators, arriving)
+    local state = A.UnitAPI.State(row.unit)
+    row.leader:SetShown(showIndicators
+        and A.Access.Read(UnitExists, "party1") == true
+        and A.Access.Read(UnitExists, row.unit) == true
+        and A.Access.Read(UnitIsGroupLeader, row.unit) == true)
+    local role
+    if showIndicators and A.Access.Read(UnitExists, row.unit) == true then
+        role = A.Access.Read(UnitGroupRolesAssigned, row.unit)
+    end
+    V.PaintRole(row, role)
+    local classOK, _, classToken = pcall(UnitClass, row.unit)
+    if not classOK then classToken = nil end
+    A.UnitAPI.PaintClassStrip(row.classStrip, classToken)
+    row.name:SetText(""); row.level:SetText(""); row.status:SetText("")
+    local showName = state ~= "missing" and state ~= "dead" and state ~= "offline"
+    row.name:SetShown(showName)
+    row.level:SetShown(showName)
+    if showName then
+        A.UnitAPI.PaintName(row.name, row.unit)
+        A.UnitAPI.PaintLevel(row.level, row.unit)
+    end
+    if state == "alive" then
+        if A.UnitAPI.PaintHealth(row.health, row.unit, V.curve) then
+            A.IncomingHeals.Paint(row.incoming, row.unit)
+        else A.IncomingHeals.Clear(row.incoming) end
+        A.UnitAPI.PaintRowPower(row)
+        if not arriving then A.Drinking.Paint(row) end
+    else
+        A.Drinking.Clear(row)
+        A.UnitAPI.Clear(row.health); A.UnitAPI.ClearRowPower(row)
+        A.IncomingHeals.Clear(row.incoming)
+        if state == "offline" then row.status:SetText("OFFLINE")
+        elseif state == "dead" then row.status:SetText("DEAD") end
+    end
+    V.PaintRange(row, state)
+end
+local function paintRows(arriving, units)
+    local showIndicators = not InCombatLockdown() and not A.Runtime.suspended
+    for _, row in ipairs(V.rows) do
+        if not units or units[row.unit] then
+            paintPartyRow(row, showIndicators, arriving)
+        end
+    end
+end
+function V.RefreshCombatUnits(units)
+    V.RefreshPartyThreat()
+    paintRows(false, units)
+    -- Keep a targeted ally in sync. Restricted identities cannot disprove
+    -- an alias, so refresh the target in that case as well.
+    for unit in pairs(units) do
+        if unit == "target" or A.Access.Read(UnitIsUnit, "target", unit) ~= false then
+            V.RefreshTargetValues()
+            break
+        end
+    end
+end
 function V.Refresh(reason)
     -- Arrival restores threat with RefreshHotActivity and defers aura scans
     -- to the queued pass.
     local arriving = reason == "arrival"
     if not arriving then V.RefreshPartyThreat() end
     V.RefreshTarget()
-    local showIndicators = not InCombatLockdown() and not A.Runtime.suspended
-    for _, row in ipairs(V.rows) do
-        local state = A.UnitAPI.State(row.unit)
-        row.leader:SetShown(showIndicators
-            and A.Access.Read(UnitExists, "party1") == true
-            and A.Access.Read(UnitExists, row.unit) == true
-            and A.Access.Read(UnitIsGroupLeader, row.unit) == true)
-        local role
-        if showIndicators and A.Access.Read(UnitExists, row.unit) == true then
-            role = A.Access.Read(UnitGroupRolesAssigned, row.unit)
-        end
-        V.PaintRole(row, role)
-        local classOK, _, classToken = pcall(UnitClass, row.unit)
-        if not classOK then classToken = nil end
-        A.UnitAPI.PaintClassStrip(row.classStrip, classToken)
-        row.name:SetText(""); row.level:SetText(""); row.status:SetText("")
-        local showName = state ~= "missing" and state ~= "dead" and state ~= "offline"
-        row.name:SetShown(showName)
-        row.level:SetShown(showName)
-        if showName then
-            A.UnitAPI.PaintName(row.name, row.unit)
-            A.UnitAPI.PaintLevel(row.level, row.unit)
-        end
-        if state == "alive" then
-            if A.UnitAPI.PaintHealth(row.health, row.unit, V.curve) then
-                A.IncomingHeals.Paint(row.incoming, row.unit)
-            else A.IncomingHeals.Clear(row.incoming) end
-            A.UnitAPI.PaintRowPower(row)
-            if not arriving then A.Drinking.Paint(row) end
-        else
-            A.Drinking.Clear(row)
-            A.UnitAPI.Clear(row.health); A.UnitAPI.ClearRowPower(row)
-            A.IncomingHeals.Clear(row.incoming)
-            if state == "offline" then row.status:SetText("OFFLINE")
-            elseif state == "dead" then row.status:SetText("DEAD") end
-        end
-        V.PaintRange(row, state)
-    end
+    paintRows(arriving)
     if reason == "roster" then V.RefreshHotRecipients() end
 end
