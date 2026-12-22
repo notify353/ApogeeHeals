@@ -13,7 +13,8 @@ local function schedule()
         local units, all, roster = dirty, full, R.rosterPending
         dirty, full, R.pending, R.rosterPending = nil, false, false, nil
         if R.suspended then return end
-        if all or (units and not InCombatLockdown()) then
+        -- The Era renderer reconciles its public debuffs inside Cleansing.Refresh.
+        if all or (units and (A.EraPartyAuras or not InCombatLockdown())) then
             A.View.Refresh(roster and "roster" or nil)
             A.Buffs.Refresh(); A.Cleansing.Refresh()
         elseif units then
@@ -116,7 +117,7 @@ function R.Start()
             A.Buffs.PaintCatalog(A.View.target, {}, 0, 0)
             -- Selection and native aura slots are already current. Combat
             -- has no reminder scans to run for the other five recipients.
-            if InCombatLockdown() then R.RequestPartyThreat(); return end
+            if InCombatLockdown() and not A.EraPartyAuras then R.RequestPartyThreat(); return end
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             A.Buffs.OnCast(unit, spellID)
         elseif event == "GROUP_ROSTER_UPDATE" then
