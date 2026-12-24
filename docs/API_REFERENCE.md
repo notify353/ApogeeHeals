@@ -1,3 +1,13 @@
+## Heals login timing - 2026-12-24
+
+The central live Forever 1.60.1.71619 / 16001 review covers IsLoggedIn
+in PlayerScriptDocumentation and PLAYER_LOGIN in SystemDocumentation.
+Blizzard_AuraContainerUtil.ApplyAccessRestrictions queues a callback
+per button for PLAYER_ENTERING_WORLD before login. Once logged in, it
+applies restrictions directly. Start Heals on PLAYER_LOGIN or immediately
+when loaded after login. Keep protected construction out of combat.
+Offline tests cover ordering. Native crash behavior remains unverified.
+
 ## Single selected target - 2026-12-18
 
 This supersedes earlier target-of-target references and recipient counts.

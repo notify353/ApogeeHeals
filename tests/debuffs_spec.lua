@@ -37,7 +37,14 @@ local function setup(mode)
     return m, containers, buttons
 end
 local m, containers, buttons = setup()
-local a = m.Start()
+m.loggedIn = false
+local a = m.Load()
+m.Event("ADDON_LOADED", "ApogeeHeals")
+m.Event("PLAYER_REGEN_ENABLED")
+m.Flush()
+assert(not a.started and #containers == 0 and #buttons == 0, "debuffs allocated before PLAYER_LOGIN")
+m.Event("PLAYER_LOGIN")
+m.Flush()
 assert(#containers == 6 and #buttons == 60)
 for index, container in ipairs(containers) do
     local row = a.View.supportRows[index]

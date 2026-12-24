@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-24
+
+- Delay Heals startup until player login on fresh launches and UI reloads. Late loads can start immediately. Protected frames still wait for combat to end.
+
 ## Unreleased - 2026-12-21
 
 - Refresh affected combat rows together, keep target selection immediate and discard callbacks from previous zones. Reuse unchanged cleanse actions, visibility rules and aura filters.

@@ -48,7 +48,11 @@ function A.ResetCharacter()
     return true
 end
 local function start()
-    if A.startupState ~= "pending" or InCombatLockdown() then return end
+    if A.startupState ~= "pending" then return end
+    if InCombatLockdown() then
+        loader:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
     A.startupState = "initializing"
     local ok, err = pcall(function()
         A.View.Create(); A.Bindings.Apply(); A.Drinking.Resolve(); A.Settings.Create(); A.Runtime.Start()
@@ -61,15 +65,26 @@ local function start()
     loader:UnregisterAllEvents()
 end
 loader:SetScript("OnEvent", function(_, event, loaded)
+    if event == "PLAYER_REGEN_ENABLED" then
+        start()
+        return
+    end
     if event == "ADDON_LOADED" then
         if loaded ~= name then return end
         loader:UnregisterEvent("ADDON_LOADED")
-        local ok, reason = A.CheckClient()
-        if not ok then print("Apogee Heals: " .. reason); return end
-        A.db, reason = A.Storage.Open(ApogeeHealsDB)
-        if not A.db then print("Apogee Heals: " .. reason); return end
-        ApogeeHealsDB = A.db
-        loader:RegisterEvent("PLAYER_REGEN_ENABLED")
+        -- Before login Blizzard queues a world-entry callback for each aura button.
+        -- An addon loaded later in the session has already missed PLAYER_LOGIN.
+        if not (type(IsLoggedIn) == "function" and IsLoggedIn()) then
+            loader:RegisterEvent("PLAYER_LOGIN")
+            return
+        end
+    elseif event == "PLAYER_LOGIN" then
+        loader:UnregisterEvent("PLAYER_LOGIN")
     end
+    local ok, reason = A.CheckClient()
+    if not ok then print("Apogee Heals: " .. reason); return end
+    A.db, reason = A.Storage.Open(ApogeeHealsDB)
+    if not A.db then print("Apogee Heals: " .. reason); return end
+    ApogeeHealsDB = A.db
     start()
 end)

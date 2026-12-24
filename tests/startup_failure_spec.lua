@@ -23,8 +23,42 @@ local function load()
     end
     m.addon=A; return m,A
 end
+-- Both a fresh login and a UI reload build a new UI before entering the world.
+for _,scenario in ipairs({'login','reload','combat','late'}) do
+    local m,A=load()
+    m.loggedIn=scenario=='late'
+    local saved={bindings={['1']=2050}}
+    _G[name..'DB']=saved
+    local before=#m.frames
+    m.Event('ADDON_LOADED','unrelated')
+    assert(not A.started and not A.db)
+    m.Event('ADDON_LOADED',name)
+    if scenario~='late' then
+        m.Event('PLAYER_REGEN_ENABLED')
+        m.Flush()
+        assert(not A.started and not A.db and #m.frames==before and _G[name..'DB']==saved,
+            'Heals initialized before PLAYER_LOGIN')
+        m.combat=scenario=='combat'
+        m.Event('PLAYER_LOGIN')
+        if m.combat then
+            assert(not A.started and not A.View.root)
+            m.combat=false
+            m.Event('PLAYER_REGEN_ENABLED')
+        end
+    end
+    assert(A.started and A.db.bindings['1']==2050 and #A.View.supportRows==6,scenario)
+    local root,db=A.View.root,A.db
+    m.Event('PLAYER_ENTERING_WORLD',scenario=='login',scenario=='reload')
+    m.Event('PLAYER_LOGIN')
+    m.Event('PLAYER_REGEN_ENABLED')
+    m.Event('ADDON_LOADED',name)
+    m.Flush()
+    assert(A.View.root==root and A.db==db and A.startupState=='active','duplicate startup')
+end
+print('PASS Heals starts once at login, on reload, after combat or when loaded late')
 for _,stage in ipairs({'view','bindings','settings','runtime','threat','diagnostics'}) do
     local m,A=load()
+    m.loggedIn=false
     local owner,key
     if stage=='view' then owner,key=A.View,'Create'
     elseif stage=='bindings' then owner,key=A.Bindings,'Apply'
@@ -37,6 +71,7 @@ for _,stage in ipairs({'view','bindings','settings','runtime','threat','diagnost
     local saved={bindings={['1']=2050},defaultSpells={enabled=false,time=1,serial=0},position={x=12,y=34}}
     _G[name..'DB']=saved
     assert(pcall(m.Event,'ADDON_LOADED',name),'startup exception escaped: '..stage)
+    assert(pcall(m.Event,'PLAYER_LOGIN'),'login exception escaped: '..stage)
     assert(A.startupState=='failed' and not A.started and not ApogeeUI.components.heals)
     assert(A.db.bindings['1']==2050 and A.db.defaultSpells.enabled==false)
     local count=#m.frames
