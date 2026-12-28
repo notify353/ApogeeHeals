@@ -1,28 +1,40 @@
 local _, A = ...
 local R = {}
 A.Runtime = R
-function R.Request()
-    if R.suspended or R.pending then return end
+-- Queue only public, fixed unit tokens. A roster or lifecycle event always
+-- upgrades the pending pass, regardless of which event arrived first.
+local dirty, full, generation = nil, false, 0
+local function schedule()
+    if R.pending then return end
     R.pending = true
+    local world = generation
     C_Timer.After(0, function()
-        R.pending = false
+        if world ~= generation then return end
+        local units, all, roster = dirty, full, R.rosterPending
+        dirty, full, R.pending, R.rosterPending = nil, false, false, nil
         if R.suspended then return end
-        local roster = R.rosterPending
-        R.rosterPending = nil
-        A.View.Refresh(roster and "roster" or nil)
-        A.Buffs.Refresh(); A.Cleansing.Refresh()
+        -- The Era renderer reconciles its public debuffs inside Cleansing.Refresh.
+        if all or (units and (A.EraPartyAuras or not InCombatLockdown())) then
+            A.View.Refresh(roster and "roster" or nil)
+            A.Buffs.Refresh(); A.Cleansing.Refresh()
+        elseif units then
+            A.View.RefreshCombatUnits(units)
+        else
+            A.View.RefreshPartyThreat()
+        end
     end)
 end
+function R.Request(unit)
+    if R.suspended then return end
+    if not unit then full = true
+    elseif not full then
+        dirty = dirty or {}
+        dirty[unit] = true
+    end
+    schedule()
+end
 function R.RequestPartyThreat()
-    -- A queued full refresh already reads the five threat recipients.
-    if R.suspended or A.View.unlocked or R.pending or R.partyThreatPending then return end
-    R.partyThreatPending = true
-    C_Timer.After(0, function()
-        R.partyThreatPending = false
-        -- Read fresh fixed recipients at dispatch, never cache threat values or
-        -- event units. The view also checks world/preview state before reading.
-        if not R.pending then A.View.RefreshPartyThreat() end
-    end)
+    if not R.suspended and not A.View.unlocked then schedule() end
 end
 function R.RangePolling()
     if not R.driver then return end
@@ -64,8 +76,17 @@ function R.Start()
         "UNIT_HEAL_PREDICTION", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_ABSORB_AMOUNT_CHANGED",
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "SPELL_TEXT_UPDATE", "SPELL_DATA_LOAD_RESULT",
         "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "GET_ITEM_INFO_RECEIVED",
+        "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
         "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ROLES_ASSIGNED" }) do driver:RegisterEvent(event) end
     driver:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
+        local switched
+        if event == "PLAYER_ENTERING_WORLD" then R.suspended, A.Buffs.suspended = nil, nil end
+        if not R.suspended and (event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED"
+            or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "SPELLS_CHANGED") then
+            local _
+            _, switched = A.ReconcileSpec(event, unit)
+            if event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" then return end
+        end
         if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
             -- Enemy or opaque event identities never become recipients. Coalesce
             -- bursts without scheduling unrelated health, aura or buff work.
@@ -76,8 +97,10 @@ function R.Start()
             if not A.Access.Readable(unit) then return end
             if unit ~= "player" and unit ~= "party1" and unit ~= "party2"
                 and unit ~= "party3" and unit ~= "party4" and unit ~= "target" then return end
-            -- Native aura containers handle the event. Coalesce the remaining work.
-            if event == "UNIT_AURA" and InCombatLockdown() then R.Request(); return end
+            -- Native aura containers own the scan. Target values and casts
+            -- still paint immediately below. Other units share one frame pass.
+            if (event == "UNIT_AURA" or (unit ~= "target" and targetValues[event]))
+                and InCombatLockdown() then R.Request(unit); return end
             if unit == "target" then
                 if not R.suspended then
                     -- Paint values immediately without refreshing out-of-combat controls.
@@ -101,6 +124,9 @@ function R.Start()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton); A.Cleansing.HideTooltip()
             A.Buffs.Paint(A.View.target, {}); A.Buffs.PaintBlessings(A.View.target, {}, 0)
             A.Buffs.PaintCatalog(A.View.target, {}, 0, 0)
+            -- Selection and native aura slots are already current. Combat
+            -- has no reminder scans to run for the other five recipients.
+            if InCombatLockdown() and not A.EraPartyAuras then R.RequestPartyThreat(); return end
         elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
             A.Buffs.OnCast(unit, spellID)
         elseif event == "GROUP_ROSTER_UPDATE" then
@@ -109,8 +135,10 @@ function R.Start()
             A.Buffs.CloseRecipient()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton)
         elseif event == "PLAYER_LEAVING_WORLD" then
+            A.CancelSpecRetry()
             R.suspended, A.Buffs.suspended = true, true
-            R.rosterPending = nil
+            generation = generation + 1
+            dirty, full, R.pending, R.rosterPending = nil, false, false, nil
             A.View.RefreshHotActivity()
             A.View.RefreshPartyActions()
             for _, row in ipairs(A.View.rows) do
@@ -165,10 +193,7 @@ function R.Start()
             A.Cleansing.pending = true
             A.BuffDefaults.pending = true
             A.Buffs.spellNames, A.Buffs.nameGroups = nil, nil
-            if event == "PLAYER_ENTERING_WORLD" then
-                R.suspended, A.Buffs.suspended = nil, nil
-            end
-            A.Bindings.Apply()
+            if not switched then A.Bindings.Apply() end
             A.Drinking.Resolve()
             if event == "PLAYER_ENTERING_WORLD" then
                 -- Combat defers binding changes, including Apply's usual range restart.

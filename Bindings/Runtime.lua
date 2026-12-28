@@ -180,7 +180,7 @@ end
 function B.Apply()
     if A.startupState == "failed" then return end
     if InCombatLockdown() then B.pending = true; return end
-    if A.Runtime.suspended then B.pending = true; return end
+    if A.Runtime.suspended or A.specPending then B.pending = true; return end
     B.pending = nil
     local retry = false
     local recipients = A.View.supportRows
@@ -231,13 +231,13 @@ function B.Apply()
     if A.BindingEditor then A.BindingEditor.Refresh() end
 end
 function B.Put(slot, id)
-    if InCombatLockdown() or not B.byId[slot] then return false end
+    if A.specPending or InCombatLockdown() or not B.byId[slot] then return false end
     if id and not B.Resolve(id) then return false end
     A.db.bindings[slot] = type(id) == "table" and {kind="item", id=id.id} or id
     B.Apply(); return true
 end
 function B.Swap(first, second)
-    if InCombatLockdown() or not B.byId[first] or not B.byId[second] then return false end
+    if A.specPending or InCombatLockdown() or not B.byId[first] or not B.byId[second] then return false end
     A.db.bindings[first], A.db.bindings[second] = A.db.bindings[second], A.db.bindings[first]
     B.Apply(); return true
 end

@@ -1,3 +1,16 @@
+## Unreleased - 2026-12-27
+
+- Wait for delayed talent data at login and during switches. Discard interrupted window drags and preserve unrecognized dual-spec saves.
+- Heals now saves click bindings, party and editor positions, threat visibility and buff preferences separately for each Forever spec.
+
+## Unreleased - 2026-12-24
+
+- Delay Heals startup until player login on fresh launches and UI reloads. Late loads can start immediately. Protected frames still wait for combat to end.
+
+## Unreleased - 2026-12-21
+
+- Refresh affected combat rows together, keep target selection immediate and discard callbacks from previous zones. Reuse unchanged cleanse actions, visibility rules and aura filters.
+
 ## Unreleased - 2026-12-19
 
 - Recognize reviewed Forever build 71542 at startup. Required API checks still apply.

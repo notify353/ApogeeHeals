@@ -99,6 +99,17 @@ end
 local instances = {}
 for class, expected in pairs(cases) do
     local m,a=fixture(class)
+    local register, writes = RegisterStateDriver, 0
+    RegisterStateDriver=function(...) writes=writes+1; return register(...) end
+    local first=a.View.rows[1]
+    local action, indicator=first.cleanseButtons[1], first.cleanseIndicator
+    local attribute, filter=action.SetAttribute, indicator.SetAuraSlotCandidateFilters
+    action.SetAttribute=function(...) writes=writes+1; return attribute(...) end
+    indicator.SetAuraSlotCandidateFilters=function(...) writes=writes+1; return filter(...) end
+    for i=1,20 do a.Cleansing.pending=true; a.Cleansing.Refresh() end
+    assert(writes==0,"unchanged cleanse actions must not reinstall drivers, attributes or aura filters")
+    RegisterStateDriver=register
+    action.SetAttribute,indicator.SetAuraSlotCandidateFilters=attribute,filter
     instances[#instances+1]={m=m,a=a}
     assert(#a.View.supportRows==6)
     for _,row in ipairs(a.View.supportRows) do

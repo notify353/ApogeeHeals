@@ -1,3 +1,26 @@
+## Active talent groups in Forever 71619 / 16001 - 2026-12-27
+
+The central live export check covers SpecializationInfoDocumentation.lua
+(GetActiveSpecGroup and ACTIVE_TALENT_GROUP_CHANGED) and the Camelot
+Blizzard_ClassTalentsFrame.lua (GetNumSpecGroups and active tab selection).
+Use C_SpecializationInfo.GetActiveSpecGroup() for the player. Validate the
+public group index before selecting either setup. A count above one, or a
+confirmed second group, establishes unlock. Recheck on login, world entry,
+talent or spell changes and combat exit. The event payload alone cannot
+select a setup. Keep the expected group across spellbook events and retry
+briefly when talent data lags behind at login or during a switch.
+Native timing and combat behavior still need live testing.
+
+## Heals login timing - 2026-12-24
+
+The central live Forever 1.60.1.71619 / 16001 review covers IsLoggedIn
+in PlayerScriptDocumentation and PLAYER_LOGIN in SystemDocumentation.
+Blizzard_AuraContainerUtil.ApplyAccessRestrictions queues a callback
+per button for PLAYER_ENTERING_WORLD before login. Once logged in, it
+applies restrictions directly. Start Heals on PLAYER_LOGIN or immediately
+when loaded after login. Keep protected construction out of combat.
+Offline tests cover ordering. Native crash behavior remains unverified.
+
 ## Single selected target - 2026-12-18
 
 This supersedes earlier target-of-target references and recipient counts.

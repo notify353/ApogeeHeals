@@ -27,7 +27,7 @@ function E.StopMoving()
     E.frame:StopMovingOrSizing()
     if not E.moving then return end
     E.moving, E.customPosition = nil, true
-    if InCombatLockdown() then return end
+    if A.specPending or InCombatLockdown() then return end
     local x = A.Access.Read(E.frame.GetLeft, E.frame)
     local y = A.Access.Read(E.frame.GetBottom, E.frame)
     local scale = A.Access.Read(E.frame.GetEffectiveScale, E.frame)
@@ -96,7 +96,7 @@ function E.Drop(id)
     E.Refresh()
 end
 function E.Open()
-    if A.startupState == "failed" then return end
+    if A.startupState == "failed" or A.specPending then return end
     if InCombatLockdown() then return end
     if not E.frame then E.Create() end
     E.Cancel()

@@ -15,7 +15,7 @@ local function finite(value)
     return type(value) == "number" and value == value and math.abs(value) < 100000
 end
 function A.Storage.Open(saved)
-    if type(saved) == "table" and type(saved.version) == "number" and saved.version > 3 then
+    if type(saved) == "table" and (tonumber(saved.version) or 0) > 3 then
         return nil, "Saved position is from a newer version; data preserved."
     end
     local position = type(saved) == "table" and saved.position
@@ -69,8 +69,63 @@ function A.Storage.Open(saved)
                 and (mode == "smart" or mode == "manual" or mode == "off") then smartBuffs[key] = mode end
         end
     end
+    local choice = type(saved) == "table" and saved.defaultSpells
     return { version = 3, position = { x = position.x, y = position.y }, bindings = bindings, buffs = buffs,
         smartBuffs = smartBuffs,
-        defaultSpells = type(saved) == "table" and saved.defaultSpells or nil,
+        defaultSpells = type(choice) == "table" and { enabled=choice.enabled, time=choice.time, serial=choice.serial } or nil,
         minimapAngle = angle, editorPosition = editorPosition, threatPosition = threatPosition, threatEnabled = threatEnabled }
+end
+
+-- Keep the single-spec format until unlock. Each child of the versioned
+-- container uses the existing settings schema and owns all its nested tables.
+function A.Storage.Select(group, dual)
+    if dual and not A.specs then
+        A.specs = { A.db, A.Storage.Open(A.db) }
+        ApogeeHealsDB = { version = 4, specs = A.specs }
+    end
+    A.spec = group
+    if A.specs then A.db = A.specs[group] end
+end
+
+function A.Storage.Initialize(group, dual)
+    if not group then group, dual = A.ReadSpec() end
+    if not group then return false end
+    local saved = ApogeeHealsDB
+    -- An unknown container must never be opened as a legacy single setup.
+    if type(saved) == "table" and saved.specs ~= nil then
+        local slots = saved.specs
+        if saved.version ~= 4 or type(slots) ~= "table" then
+            return false, "Incompatible spec settings. Saved data preserved."
+        end
+        for i = 1, 2 do
+            if type(slots[i]) ~= "table" or slots[i] == saved or slots[i] == slots
+                or slots[1] == slots[2] or slots[i].specs ~= nil
+                or (tonumber(slots[i].version) or 0) > 3 then
+                return false, "Incompatible spec settings. Saved data preserved."
+            end
+        end
+        for i = 1, 2 do slots[i] = A.Storage.Open(slots[i]) end
+        A.specs = slots
+    else
+        local selected, reason = A.Storage.Open(saved)
+        if not selected then return false, reason end
+        A.specs, A.db, ApogeeHealsDB = nil, selected, selected
+    end
+    A.Storage.Select(group, dual)
+    return true
+end
+
+function A.Storage.Reset()
+    local function defaults(old)
+        local fresh = A.Storage.Open(nil)
+        fresh.defaultSpells = old.defaultSpells
+        return fresh
+    end
+    if A.specs then
+        for i = 1, 2 do A.specs[i] = defaults(A.specs[i]) end
+        A.db = A.specs[A.spec]
+    else
+        A.db = defaults(A.db)
+        ApogeeHealsDB = A.db
+    end
 end

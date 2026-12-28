@@ -1,3 +1,18 @@
+## Automatic dual spec in WoW Forever
+
+Changing your active talent group silently restores your click bindings, party and editor positions, threat visibility and buff preferences.
+Viewing the other talent tab or changing talents in the same group keeps your
+setup. Protected changes wait until combat ends.
+
+Both specs start with independent copies of your current setup. If you unlock
+dual spec later, the second spec copies your latest settings once at unlock.
+**Enable default spells** affects both Keybinds and Heals for the active spec.
+The common Apogee minimap button stays in place across specs.
+
+**Reset UI positions** restores this addon's positions for the active spec.
+**Defaults** asks before clearing both specs for this addon. The other addon
+and each spec's shared default spell choice stay intact.
+
 ## Healer indicator final sweep — 2026-12-05
 
 Owner accepts DEV.4 width, full-row alignment and icon spacing. Review found
@@ -411,10 +426,10 @@ Healing Mouse opens directly below Keybinds' default Mouse grid, aligned on the
 left with a small gap. It also works independently with Keybinds absent or hidden.
 Dragging the header saves a per-character position; updates preserve it.
 
-In **Options > AddOns > Apogee Heals**, **Reset positions** restores the party/target
-bars, Healing Mouse and minimap button without changing assignments or reminders.
-**Factory reset** asks for confirmation, then clears this character's
-Heals assignments, reminders and positions and restores available class defaults.
+The shared **Reset UI positions** action restores party and editor placement for
+the active spec without changing assignments or reminders.
+**Factory reset** asks for confirmation, then clears Heals assignments,
+reminders and positions for both specs and restores available class defaults.
 Other characters, other addons and WoW keybindings are unchanged. Both controls
 are locked during combat; confirming an already-open dialog in combat does nothing.
 
@@ -476,7 +491,8 @@ independent handle; the protected anchor follows only outside combat. Combat
 stops the handle immediately and saves the last safe position after combat.
 No custom restricted snippets or global WoW API replacements are used.
 
-`ApogeeHealsDB` contains version 3, a learned upkeep-buff watch list,
+`ApogeeHealsDB` stores one version 3 setup until unlock. Version 4 holds two
+independent setups. Each includes a learned upkeep-buff watch list,
 a mouse-combination-to-spell-ID binding map,
 and position x/y offsets in scaled UI units
 relative to screen center. Invalid or off-screen positions recover safely.

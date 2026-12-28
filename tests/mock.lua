@@ -115,6 +115,9 @@ function M.New()
     Minimap.width, Minimap.height, Minimap.centerX, Minimap.centerY = 140, 140, 500, 500
     GetCursorPosition = function() return m.cursorX, m.cursorY end
     CreateFrame = object
+    -- Single-event fixtures load the addon into an existing session.
+    m.loggedIn = true
+    IsLoggedIn = function() return m.loggedIn end
     InCombatLockdown = function() return m.combat end
     IsAltKeyDown = function() return m.alt or false end
     IsControlKeyDown = function() return m.ctrl or false end
@@ -247,6 +250,7 @@ function M.New()
         for _, callback in ipairs(queue) do callback() end
     end
     function m.Event(event, ...)
+        if event == "PLAYER_LOGIN" then m.loggedIn = true end
         local count = #m.frames
         for i = 1, count do
             local frame = m.frames[i]
@@ -262,7 +266,12 @@ function M.New()
         return addon
     end
     function m.Start()
-        local addon = m.Load(); m.Event("ADDON_LOADED", "ApogeeHeals"); m.Flush(); return addon
+        m.loggedIn = false
+        local addon = m.Load()
+        m.Event("ADDON_LOADED", "ApogeeHeals")
+        m.Event("PLAYER_LOGIN")
+        m.Flush()
+        return addon
     end
     return m
 end

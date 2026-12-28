@@ -7,7 +7,7 @@ function M.ResetPosition() end -- Shared position is reset only from the launche
 function M.Create()
     local ui=service(); if not ui or not A.started then return end
     ui.RegisterComponent("heals", {apiVersion=1, label="Heals", category=A.Settings.category,
-        available=function() return A.started == true end,
+        available=function() return A.started == true and not A.specPending end,
         resetPositions=function() A.Settings.ResetPositions() end,
         actions={{id="bindings", label="Healing bindings", primary=true,
             checked=function() return A.BindingEditor.frame ~= nil and A.BindingEditor.frame:IsShown() end,
