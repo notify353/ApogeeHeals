@@ -33,13 +33,52 @@ local function fail(reason)
     pcall(A.Settings.Refresh)
     print("Apogee Heals: initialization failed; reload to recover. " .. tostring(reason))
 end
+local function finishEditing()
+    A.BindingEditor.Close()
+    A.BindingEditor.customPosition, A.BindingEditor.suppressClick = nil, nil
+    A.View.Lock()
+    A.View.pendingPosition = nil
+    A.Buffs.Stop()
+end
+
+function A.ReconcileSpec(expected)
+    local group, dual = A.ReadSpec()
+    -- Never switch on the event alone if the getter has not caught up.
+    if (expected == 1 or expected == 2) and expected ~= group then group = nil end
+    if not group or (InCombatLockdown() and (group ~= A.spec or A.specPending)) then
+        A.specPending = true
+        if not InCombatLockdown() then finishEditing() end
+        if A.Settings.policy then A.Settings.policy:Apply() end
+        A.Settings.Refresh()
+        return false
+    end
+    local pending = A.specPending
+    if group == A.spec and not pending then
+        if dual and not A.specs then A.Storage.Select(group, true) end
+        return true
+    end
+    finishEditing()
+    A.Storage.Select(group, dual)
+    A.specPending = nil
+    if A.Settings.policy then A.Settings.policy:Apply() end
+    A.View.ApplyPosition()
+    A.BindingEditor.Place()
+    A.BuffDefaults.pending, A.Cleansing.pending = true, true
+    A.Buffs.actionRevision = (A.Buffs.actionRevision or 0) + 1
+    A.Buffs.spellNames, A.Buffs.nameGroups = nil, nil
+    A.Threat.demo = false
+    A.Threat.ApplyEnabled()
+    A.Bindings.Apply()
+    A.Buffs.Refresh()
+    A.Cleansing.Refresh()
+    A.Settings.Refresh()
+    return true, true
+end
+
 function A.ResetCharacter()
-    if not A.started or not A.db or InCombatLockdown() then return false end
-    A.BindingEditor.Close(); A.View.Lock(); A.Buffs.Stop()
-    local defaultSpells = A.db.defaultSpells
-    A.db = A.Storage.Open(nil)
-    A.db.defaultSpells = defaultSpells
-    ApogeeHealsDB = A.db
+    if not A.started or not A.db or A.specPending or InCombatLockdown() then return false end
+    finishEditing()
+    A.Storage.Reset()
     A.BuffDefaults.pending = true
     A.Settings.ResetPositions()
     A.Threat.demo = false; A.Threat.ApplyEnabled()
@@ -53,6 +92,17 @@ local function start()
         loader:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
+    local group, dual = A.ReadSpec()
+    if not group then
+        -- Login can precede the talent data. Never guess a saved slot.
+        loader:RegisterEvent("PLAYER_ENTERING_WORLD")
+        loader:RegisterEvent("PLAYER_TALENT_UPDATE")
+        loader:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
+        loader:RegisterEvent("SPELLS_CHANGED")
+        return
+    end
+    local ready, reason = A.Storage.Initialize(group, dual)
+    if not ready then loader:UnregisterAllEvents(); print("Apogee Heals: " .. reason); return end
     A.startupState = "initializing"
     local ok, err = pcall(function()
         A.View.Create(); A.Bindings.Apply(); A.Drinking.Resolve(); A.Settings.Create(); A.Runtime.Start()
@@ -83,8 +133,5 @@ loader:SetScript("OnEvent", function(_, event, loaded)
     end
     local ok, reason = A.CheckClient()
     if not ok then print("Apogee Heals: " .. reason); return end
-    A.db, reason = A.Storage.Open(ApogeeHealsDB)
-    if not A.db then print("Apogee Heals: " .. reason); return end
-    ApogeeHealsDB = A.db
     start()
 end)

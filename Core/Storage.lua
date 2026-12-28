@@ -69,8 +69,58 @@ function A.Storage.Open(saved)
                 and (mode == "smart" or mode == "manual" or mode == "off") then smartBuffs[key] = mode end
         end
     end
+    local choice = type(saved) == "table" and saved.defaultSpells
     return { version = 3, position = { x = position.x, y = position.y }, bindings = bindings, buffs = buffs,
         smartBuffs = smartBuffs,
-        defaultSpells = type(saved) == "table" and saved.defaultSpells or nil,
+        defaultSpells = type(choice) == "table" and { enabled=choice.enabled, time=choice.time, serial=choice.serial } or nil,
         minimapAngle = angle, editorPosition = editorPosition, threatPosition = threatPosition, threatEnabled = threatEnabled }
+end
+
+-- Keep the single-spec format until unlock. Each child of the versioned
+-- container uses the existing settings schema and owns all its nested tables.
+function A.Storage.Select(group, dual)
+    if dual and not A.specs then
+        A.specs = { A.db, A.Storage.Open(A.db) }
+        ApogeeHealsDB = { version = 4, specs = A.specs }
+    end
+    A.spec = group
+    if A.specs then A.db = A.specs[group] end
+end
+
+function A.Storage.Initialize(group, dual)
+    if not group then group, dual = A.ReadSpec() end
+    if not group then return false end
+    local saved = ApogeeHealsDB
+    if type(saved) == "table" and saved.version == 4 and type(saved.specs) == "table" then
+        local slots = saved.specs
+        for i = 1, 2 do
+            if type(slots[i]) ~= "table" or slots[i] == saved or slots[1] == slots[2]
+                or (tonumber(slots[i].version) or 0) > 3 then
+                return false, "Incompatible spec settings. Saved data preserved."
+            end
+        end
+        for i = 1, 2 do slots[i] = A.Storage.Open(slots[i]) end
+        A.specs = slots
+    else
+        local selected, reason = A.Storage.Open(saved)
+        if not selected then return false, reason end
+        A.specs, A.db, ApogeeHealsDB = nil, selected, selected
+    end
+    A.Storage.Select(group, dual)
+    return true
+end
+
+function A.Storage.Reset()
+    local function defaults(old)
+        local fresh = A.Storage.Open(nil)
+        fresh.defaultSpells = old.defaultSpells
+        return fresh
+    end
+    if A.specs then
+        for i = 1, 2 do A.specs[i] = defaults(A.specs[i]) end
+        A.db = A.specs[A.spec]
+    else
+        A.db = defaults(A.db)
+        ApogeeHealsDB = A.db
+    end
 end

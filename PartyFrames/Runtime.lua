@@ -76,8 +76,28 @@ function R.Start()
         "UNIT_HEAL_PREDICTION", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED", "UNIT_ABSORB_AMOUNT_CHANGED",
         "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "SPELL_TEXT_UPDATE", "SPELL_DATA_LOAD_RESULT",
         "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "GET_ITEM_INFO_RECEIVED",
+        "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
         "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ROLES_ASSIGNED" }) do driver:RegisterEvent(event) end
+    local retryWorld
     driver:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
+        local switched
+        if event == "PLAYER_ENTERING_WORLD" then R.suspended, A.Buffs.suspended = nil, nil end
+        if not R.suspended and (event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED"
+            or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "SPELLS_CHANGED") then
+            local ready
+            local expected = event == "ACTIVE_TALENT_GROUP_CHANGED" and A.Access.Readable(unit) and unit
+            ready, switched = A.ReconcileSpec(expected)
+            if not ready and not InCombatLockdown() and retryWorld ~= generation then
+                local world = generation
+                retryWorld = world
+                C_Timer.After(0, function()
+                    if world ~= generation then return end
+                    retryWorld = nil
+                    if A.specPending and not R.suspended and not InCombatLockdown() then A.ReconcileSpec() end
+                end)
+            end
+            if event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" then return end
+        end
         if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
             -- Enemy or opaque event identities never become recipients. Coalesce
             -- bursts without scheduling unrelated health, aura or buff work.
@@ -183,10 +203,7 @@ function R.Start()
             A.Cleansing.pending = true
             A.BuffDefaults.pending = true
             A.Buffs.spellNames, A.Buffs.nameGroups = nil, nil
-            if event == "PLAYER_ENTERING_WORLD" then
-                R.suspended, A.Buffs.suspended = nil, nil
-            end
-            A.Bindings.Apply()
+            if not switched then A.Bindings.Apply() end
             A.Drinking.Resolve()
             if event == "PLAYER_ENTERING_WORLD" then
                 -- Combat defers binding changes, including Apply's usual range restart.

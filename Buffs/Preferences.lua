@@ -21,7 +21,7 @@ function P.Allows(key, expanded, fallback)
     return mode == "smart" or (expanded and mode == "manual")
 end
 function P.Set(key, mode)
-    if InCombatLockdown() or not valid[mode] then return end
+    if A.specPending or InCombatLockdown() or not valid[mode] then return end
     A.db.smartBuffs = A.db.smartBuffs or {}
     A.db.smartBuffs[key] = mode
     for _, entry in ipairs(A.db.buffs) do

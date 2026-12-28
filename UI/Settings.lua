@@ -1,5 +1,5 @@
 local addonName, A = ...
--- Shared preference protocol v1; keep identical in Heals and Keybinds.
+-- Shared preference protocol v2; keep identical in Heals and Keybinds.
 -- Only this preference is mirrored. Assignment tables are never read or written.
 local function JoinDefaultSpells(registry, getDB, refresh, container)
     local function choice(value)
@@ -17,34 +17,47 @@ local function JoinDefaultSpells(registry, getDB, refresh, container)
     end
     local policy = registry.defaultSpells
     if not policy then
-        policy = {value={enabled=false,time=0,serial=0}, consumers={}}
+        policy = {values={}, consumers={}}
         registry.defaultSpells = policy
         function policy:Apply()
+            -- The two addons can receive the switch in either order. Reconcile
+            -- only consumers of the same confirmed spec, including late joins.
             for _, consumer in pairs(self.consumers) do
-                local db = consumer.getDB()
-                local old = choice(db.defaultSpells)
-                db.defaultSpells = choice(self.value)
-                if old.enabled ~= self.value.enabled then consumer.refresh() end
+                local db, group = consumer.getDB()
+                if db then
+                    local saved = choice(db.defaultSpells)
+                    if not self.values[group] or newer(saved, self.values[group]) then self.values[group] = saved end
+                end
+            end
+            for _, consumer in pairs(self.consumers) do
+                local db, group = consumer.getDB()
+                if db then
+                    local old = choice(db.defaultSpells)
+                    db.defaultSpells = choice(self.values[group])
+                    if old.enabled ~= db.defaultSpells.enabled then consumer.refresh() end
+                end
             end
             if self.check then
-                self.check:SetChecked(self.value.enabled)
-                self.check:SetEnabled(not InCombatLockdown())
-                local color = InCombatLockdown() and 0.5 or 1
+                local db, group = self.owner()
+                local editable = db ~= nil and not InCombatLockdown()
+                if db then self.check:SetChecked(self.values[group].enabled) end
+                self.check:SetEnabled(editable)
+                local color = editable and 1 or 0.5
                 self.check.label:SetTextColor(color, color, color)
             end
         end
         function policy:Set(enabled)
-            if InCombatLockdown() then self:Apply(); return false end
-            local now = GetServerTime()
-            self.value = {enabled=enabled == true, time=math.max(now,self.value.time),
-                serial=now > self.value.time and 0 or self.value.serial + 1}
+            local db, group = self.owner()
+            if not db or InCombatLockdown() then self:Apply(); return false end
+            local now, value = GetServerTime(), choice(self.values[group])
+            self.values[group] = {enabled=enabled == true, time=math.max(now,value.time),
+                serial=now > value.time and 0 or value.serial + 1}
             self:Apply()
             return true
         end
     end
     policy.consumers[addonName] = {getDB=getDB, refresh=refresh}
-    local saved = choice(getDB().defaultSpells)
-    if newer(saved, policy.value) then policy.value = saved end
+    if container or not policy.owner then policy.owner = getDB end
     local overview = container -- Only Keybinds supplies the feature settings container.
     if overview and not policy.check then
         local check = CreateFrame("CheckButton", nil, overview, "UICheckButtonTemplate")
@@ -69,21 +82,24 @@ local function RegisterApogeeCategory(panel, label, standaloneTitle)
     if type(ui) ~= "table" or type(ui.EnsureSettingsParent) ~= "function" or type(ui.RegisterSettings) ~= "function" then return nil end
     local registry = ui.EnsureSettingsParent()
     if not registry then return nil end
-    JoinDefaultSpells(registry, function() return A.db end, function() A.Bindings.Apply() end)
+    JoinDefaultSpells(registry, function()
+        if not A.specPending then return A.db, A.spec or 1 end
+    end, function() A.Bindings.Apply() end)
+    A.Settings.policy = registry.defaultSpells
     return ui.RegisterSettings("heals", panel, label)
 end
 
 local S = {}
 A.Settings = S
 function S.ResetPositions()
-    if InCombatLockdown() then return end
+    if A.specPending or InCombatLockdown() then return end
     A.View.Lock(); A.View.pendingPosition = nil
     A.View.ResetPosition(); A.BindingEditor.ResetPosition()
     if A.ThreatView.root then A.ThreatView.ResetPosition() end
     S.Refresh()
 end
 function S.Refresh()
-    if A.startupState == "failed" then
+    if A.startupState == "failed" or A.specPending then
         for _, control in pairs({S.defaults,S.buffs,S.threat,S.threatDiagnostics,S.threatDemo}) do
             pcall(control.SetEnabled,control,false)
         end
@@ -151,7 +167,7 @@ function S.Create()
     demoLabel:SetText("Threat demo (solo preview; ends in combat)")
     S.threatDemo:SetScript("OnClick", function(button) A.Threat.SetDemo(button:GetChecked()) end)
     StaticPopupDialogs.APOGEE_HEALS_RESET_CHARACTER = {
-        text = "Restore Apogee Heals defaults for this character?\n\nClears healing assignments, Smart buffs preferences and positions and restores defaults. This cannot be undone.\n\nOther characters, other addons and WoW keybindings are unchanged.",
+        text = "Restore Apogee Heals defaults for both specs on this character?\n\nClears healing assignments, Smart buffs preferences and positions and restores defaults. This cannot be undone.\n\nOther characters, other addons and WoW keybindings are unchanged.",
         button1 = "Defaults", button2 = CANCEL or "Cancel",
         timeout = 0, whileDead = true, hideOnEscape = true,
         OnAccept = function() A.ResetCharacter() end,
@@ -159,10 +175,11 @@ function S.Create()
     S.defaults = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     S.defaults:SetPoint("TOPRIGHT", -16, -12); S.defaults:SetSize(100, 24)
     S.defaults:SetText("Defaults")
-    S.defaults:SetScript("OnClick", function()
-        if not InCombatLockdown() then StaticPopup_Show("APOGEE_HEALS_RESET_CHARACTER") end
-    end)
-    panel.OnDefault = function() A.ResetCharacter() end
+    local function confirmReset()
+        if not A.specPending and not InCombatLockdown() then StaticPopup_Show("APOGEE_HEALS_RESET_CHARACTER") end
+    end
+    S.defaults:SetScript("OnClick", confirmReset)
+    panel.OnDefault = confirmReset
     panel:SetScript("OnShow", S.Refresh)
     S.category = RegisterApogeeCategory(panel, "Heals", "Apogee Heals")
     if not S.category then return end

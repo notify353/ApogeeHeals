@@ -1,3 +1,14 @@
+## Active talent groups in Forever 71619 / 16001 - 2026-12-27
+
+The central live export check covers SpecializationInfoDocumentation.lua
+(GetActiveSpecGroup and ACTIVE_TALENT_GROUP_CHANGED) and the Camelot
+Blizzard_ClassTalentsFrame.lua (GetNumSpecGroups and active tab selection).
+Use C_SpecializationInfo.GetActiveSpecGroup() for the player. Validate the
+public group index before selecting either setup. A count above one, or a
+confirmed second group, establishes unlock. Recheck on login, world entry,
+talent or spell changes and combat exit. The event payload alone cannot
+select a setup. Native timing and combat behavior still need live testing.
+
 ## Heals login timing - 2026-12-24
 
 The central live Forever 1.60.1.71619 / 16001 review covers IsLoggedIn

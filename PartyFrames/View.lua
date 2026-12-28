@@ -443,7 +443,7 @@ function V.ApplyPosition()
     V.root:ClearAllPoints(); V.root:SetPoint("TOPLEFT", UIParent, "CENTER", p.x, p.y)
 end
 function V.SavePosition()
-    if InCombatLockdown() then return end
+    if A.specPending or InCombatLockdown() then return end
     local ratio = V.root:GetEffectiveScale() / UIParent:GetEffectiveScale()
     A.db.position = {
         x = V.root:GetLeft() - UIParent:GetWidth() / (2 * ratio),

@@ -1,4 +1,18 @@
 local _, A = ...
+
+-- Use the player's active talent group, never the tab being previewed.
+function A.ReadSpec()
+    local read = A.Access.Read
+    local getter = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
+    local count = read(GetNumSpecGroups)
+    local dual = type(count) == "number" and count > 1
+    local group = read(getter)
+    if group == 1 or group == 2 then return group, dual or group == 2 end
+    -- A client without talent groups can still use the original single setup.
+    if not getter and not dual and not A.specs and not (type(ApogeeHealsDB) == "table" and ApogeeHealsDB.specs) then
+        return 1, false
+    end
+end
 function A.CheckClient()
     local version, build, _, interface = GetBuildInfo()
     local forever = (type(WOW_PROJECT_CAMELOT) == "number" and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT)

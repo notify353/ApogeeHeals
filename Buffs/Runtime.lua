@@ -213,7 +213,7 @@ function B.Refresh()
     B.RefreshRebirth()
     -- Frequent combat unit events restore activity only; the timer owns range.
     B.RefreshRebirthRange(not InCombatLockdown())
-    if InCombatLockdown() or B.suspended then return end
+    if A.specPending or InCombatLockdown() or B.suspended then return end
     B.nameGroups = {}
     A.BuffDefaults.Seed()
     local now = GetTime()

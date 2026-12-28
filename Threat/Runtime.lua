@@ -94,7 +94,7 @@ function R.SetDemo(enabled)
     R.demo = enabled == true; R.ApplyEnabled(); A.Settings.Refresh()
 end
 function R.SetEnabled(enabled)
-    if InCombatLockdown() then return end
+    if A.specPending or InCombatLockdown() then return end
     A.db.threatEnabled = enabled == true; R.ApplyEnabled()
 end
 function R.Start()

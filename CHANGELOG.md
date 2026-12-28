@@ -1,3 +1,7 @@
+## Unreleased - 2026-12-27
+
+- Heals now saves click bindings, party and editor positions, threat visibility and buff preferences separately for each Forever spec.
+
 ## Unreleased - 2026-12-24
 
 - Delay Heals startup until player login on fresh launches and UI reloads. Late loads can start immediately. Protected frames still wait for combat to end.
