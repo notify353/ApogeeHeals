@@ -78,24 +78,13 @@ function R.Start()
         "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED", "GET_ITEM_INFO_RECEIVED",
         "PLAYER_TALENT_UPDATE", "ACTIVE_TALENT_GROUP_CHANGED",
         "UPDATE_SHAPESHIFT_FORM", "UPDATE_SHAPESHIFT_FORMS", "PLAYER_ROLES_ASSIGNED" }) do driver:RegisterEvent(event) end
-    local retryWorld
     driver:SetScript("OnEvent", function(_, event, unit, castGUID, spellID)
         local switched
         if event == "PLAYER_ENTERING_WORLD" then R.suspended, A.Buffs.suspended = nil, nil end
         if not R.suspended and (event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED"
             or event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" or event == "SPELLS_CHANGED") then
-            local ready
-            local expected = event == "ACTIVE_TALENT_GROUP_CHANGED" and A.Access.Readable(unit) and unit
-            ready, switched = A.ReconcileSpec(expected)
-            if not ready and not InCombatLockdown() and retryWorld ~= generation then
-                local world = generation
-                retryWorld = world
-                C_Timer.After(0, function()
-                    if world ~= generation then return end
-                    retryWorld = nil
-                    if A.specPending and not R.suspended and not InCombatLockdown() then A.ReconcileSpec() end
-                end)
-            end
+            local _
+            _, switched = A.ReconcileSpec(event, unit)
             if event == "ACTIVE_TALENT_GROUP_CHANGED" or event == "PLAYER_TALENT_UPDATE" then return end
         end
         if event == "UNIT_THREAT_SITUATION_UPDATE" or event == "UNIT_THREAT_LIST_UPDATE" then
@@ -146,6 +135,7 @@ function R.Start()
             A.Buffs.CloseRecipient()
             A.Buffs.HideTooltip(A.Buffs.tooltipButton)
         elseif event == "PLAYER_LEAVING_WORLD" then
+            A.CancelSpecRetry()
             R.suspended, A.Buffs.suspended = true, true
             generation = generation + 1
             dirty, full, R.pending, R.rosterPending = nil, false, false, nil

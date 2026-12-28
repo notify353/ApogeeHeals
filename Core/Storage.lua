@@ -15,7 +15,7 @@ local function finite(value)
     return type(value) == "number" and value == value and math.abs(value) < 100000
 end
 function A.Storage.Open(saved)
-    if type(saved) == "table" and type(saved.version) == "number" and saved.version > 3 then
+    if type(saved) == "table" and (tonumber(saved.version) or 0) > 3 then
         return nil, "Saved position is from a newer version; data preserved."
     end
     local position = type(saved) == "table" and saved.position
@@ -91,10 +91,15 @@ function A.Storage.Initialize(group, dual)
     if not group then group, dual = A.ReadSpec() end
     if not group then return false end
     local saved = ApogeeHealsDB
-    if type(saved) == "table" and saved.version == 4 and type(saved.specs) == "table" then
+    -- An unknown container must never be opened as a legacy single setup.
+    if type(saved) == "table" and saved.specs ~= nil then
         local slots = saved.specs
+        if saved.version ~= 4 or type(slots) ~= "table" then
+            return false, "Incompatible spec settings. Saved data preserved."
+        end
         for i = 1, 2 do
-            if type(slots[i]) ~= "table" or slots[i] == saved or slots[1] == slots[2]
+            if type(slots[i]) ~= "table" or slots[i] == saved or slots[i] == slots
+                or slots[1] == slots[2] or slots[i].specs ~= nil
                 or (tonumber(slots[i].version) or 0) > 3 then
                 return false, "Incompatible spec settings. Saved data preserved."
             end

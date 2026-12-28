@@ -41,11 +41,10 @@ local function finishEditing()
     A.Buffs.Stop()
 end
 
-function A.ReconcileSpec(expected)
-    local group, dual = A.ReadSpec()
-    -- Never switch on the event alone if the getter has not caught up.
-    if (expected == 1 or expected == 2) and expected ~= group then group = nil end
+function A.ReconcileSpec(event, value)
+    local group, dual = A.ConfirmSpec(event, value, A.ReconcileSpec)
     if not group or (InCombatLockdown() and (group ~= A.spec or A.specPending)) then
+        if A.specPending then return false end
         A.specPending = true
         if not InCombatLockdown() then finishEditing() end
         if A.Settings.policy then A.Settings.policy:Apply() end
@@ -57,6 +56,8 @@ function A.ReconcileSpec(expected)
         if dual and not A.specs then A.Storage.Select(group, true) end
         return true
     end
+    -- Closing an in-progress drag must not save a half-moved window.
+    A.specPending = true
     finishEditing()
     A.Storage.Select(group, dual)
     A.specPending = nil
@@ -86,16 +87,18 @@ function A.ResetCharacter()
     A.Bindings.Apply(); A.Buffs.Refresh(); A.Settings.Refresh()
     return true
 end
-local function start()
+local function start(event, value)
     if A.startupState ~= "pending" then return end
     if InCombatLockdown() then
         loader:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
-    local group, dual = A.ReadSpec()
+    local group, dual = A.ConfirmSpec(event, value, start)
     if not group then
         -- Login can precede the talent data. Never guess a saved slot.
         loader:RegisterEvent("PLAYER_ENTERING_WORLD")
+        loader:RegisterEvent("PLAYER_LEAVING_WORLD")
+        loader:RegisterEvent("PLAYER_REGEN_ENABLED")
         loader:RegisterEvent("PLAYER_TALENT_UPDATE")
         loader:RegisterEvent("ACTIVE_TALENT_GROUP_CHANGED")
         loader:RegisterEvent("SPELLS_CHANGED")
@@ -115,8 +118,14 @@ local function start()
     loader:UnregisterAllEvents()
 end
 loader:SetScript("OnEvent", function(_, event, loaded)
+    if event == "PLAYER_LEAVING_WORLD" then
+        A.CancelSpecRetry()
+        loader:UnregisterAllEvents()
+        loader:RegisterEvent("PLAYER_ENTERING_WORLD")
+        return
+    end
     if event == "PLAYER_REGEN_ENABLED" then
-        start()
+        start(event)
         return
     end
     if event == "ADDON_LOADED" then
@@ -133,5 +142,5 @@ loader:SetScript("OnEvent", function(_, event, loaded)
     end
     local ok, reason = A.CheckClient()
     if not ok then print("Apogee Heals: " .. reason); return end
-    start()
+    start(event, loaded)
 end)

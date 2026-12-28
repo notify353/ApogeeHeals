@@ -1,5 +1,6 @@
 ## Unreleased - 2026-12-27
 
+- Wait for delayed talent data at login and during switches. Discard interrupted window drags and preserve unrecognized dual-spec saves.
 - Heals now saves click bindings, party and editor positions, threat visibility and buff preferences separately for each Forever spec.
 
 ## Unreleased - 2026-12-24

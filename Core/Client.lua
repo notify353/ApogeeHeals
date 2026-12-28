@@ -13,6 +13,42 @@ function A.ReadSpec()
         return 1, false
     end
 end
+-- Spellbook events often arrive between the group event and its getter.
+-- Keep one bounded retry chain until the getter agrees, even across events.
+local expected, retry
+local delays = {0, 0.05, 0.15, 0.4, 1, 2}
+function A.CancelSpecRetry()
+    expected, retry = nil, nil
+end
+function A.ConfirmSpec(event, value, resume)
+    if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_REGEN_ENABLED" then
+        A.CancelSpecRetry()
+    elseif event == "ACTIVE_TALENT_GROUP_CHANGED" and A.Access.Readable(value)
+        and (value == 1 or value == 2) and value ~= expected then
+        expected, retry = value, nil
+    end
+    local group, dual = A.ReadSpec()
+    if group and (not expected or group == expected) then
+        A.CancelSpecRetry()
+        return group, dual
+    end
+    if retry or InCombatLockdown() or not C_Timer or not C_Timer.After then return end
+    local index = 1
+    local function check()
+        if retry ~= check then return end
+        if InCombatLockdown() then A.CancelSpecRetry(); return end
+        -- A superseded event must not pin the player indefinitely. Only a
+        -- readable live group can resume editing, even on the final attempt.
+        if index == #delays then expected = nil end
+        resume()
+        if retry ~= check then return end
+        index = index + 1
+        if delays[index] then C_Timer.After(delays[index], check) else retry = nil end
+    end
+    retry = check
+    C_Timer.After(delays[index], check)
+end
+
 function A.CheckClient()
     local version, build, _, interface = GetBuildInfo()
     local forever = (type(WOW_PROJECT_CAMELOT) == "number" and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT)
