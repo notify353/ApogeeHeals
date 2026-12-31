@@ -302,3 +302,45 @@ row.nativeTank.right.SetValue=setValue
 m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1"); assert(r.pending)
 r.SetEnabled(false); assert(not r.pending and not r.frame.scripts.OnUpdate)
 print("PASS threat refresh budget: 100 relevant events coalesce to 8 reads; unrelated events cost zero; no catch-up burst or steady-fill reset")
+
+-- Replay the same stable pull across implementations. Instrument only the mock.
+local function replay(n)
+    local m,a,r,v=setup()
+    local paints, writes=0,0
+    local paint=v.Paint
+    v.Paint=function(...) paints=paints+1; return paint(...) end
+    local function count(region,method)
+        local original=region[method]
+        region[method]=function(...)
+            writes=writes+1
+            return original(...)
+        end
+    end
+    for _,row in ipairs(v.rows) do
+        count(row,"SetAlpha"); count(row.notice,"SetText"); count(row.selection,"SetAlpha")
+    end
+    count(v.footer,"SetText")
+    local function report(tag)
+        print("threat replay",n,tag,m.threatReads,m.leadReads,paints,writes)
+        assert(m.threatReads==m.leadReads)
+        m.threatReads,m.leadReads,paints,writes=0,0,0,0
+    end
+    for i=1,n do m.Mob(i,true,3,0) end
+    report("add")
+    for i=1,8 do
+        local row=v.rows[i]
+        assert(row.unit=="nameplate"..i and row.warning=="lead" and row.right.value==50)
+    end
+    for i=1,10 do r.frame.scripts.OnUpdate(r.frame,0.1) end
+    assert(m.threatReads==n*10)
+    report("poll")
+    for i=1,60 do
+        m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1")
+        r.frame.scripts.OnUpdate(r.frame,1/60)
+    end
+    report("busy")
+    for i=1,n do m.Event("NAME_PLATE_UNIT_REMOVED","nameplate"..i) end
+    assert(next(r.model.entries)==nil and not v.rows[1].unit)
+    report("remove")
+end
+for _,n in ipairs({8,20,40}) do replay(n) end
