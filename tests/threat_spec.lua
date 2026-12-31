@@ -302,3 +302,152 @@ row.nativeTank.right.SetValue=setValue
 m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1"); assert(r.pending)
 r.SetEnabled(false); assert(not r.pending and not r.frame.scripts.OnUpdate)
 print("PASS threat refresh budget: 100 relevant events coalesce to 8 reads; unrelated events cost zero; no catch-up burst or steady-fill reset")
+
+-- Replay the same stable pull across implementations. Instrument only the mock.
+local function replay(n)
+    local m,a,r,v=setup()
+    local paints, writes=0,0
+    local paint=v.Paint
+    v.Paint=function(...) paints=paints+1; return paint(...) end
+    local function count(region,method)
+        local original=region[method]
+        region[method]=function(...)
+            writes=writes+1
+            return original(...)
+        end
+    end
+    for _,row in ipairs(v.rows) do
+        count(row,"SetAlpha"); count(row.notice,"SetText"); count(row.selection,"SetAlpha")
+    end
+    count(v.footer,"SetText")
+    local function report(tag)
+        print("threat replay",n,tag,m.threatReads,m.leadReads,paints,writes)
+        assert(m.threatReads==m.leadReads)
+        m.threatReads,m.leadReads,m.pairReads,paints,writes=0,0,0,0,0
+    end
+    for i=1,n do m.Mob(i,true,3,0) end
+    assert(m.threatReads==n and paints==8)
+    report("add")
+    for i=1,8 do
+        local row=v.rows[i]
+        assert(row.unit=="nameplate"..i and row.warning=="lead" and row.right.value==50)
+    end
+    for i=1,10 do r.frame.scripts.OnUpdate(r.frame,0.1) end
+    assert(m.threatReads==n*10)
+    report("poll")
+    for i=1,60 do
+        m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1")
+        r.frame.scripts.OnUpdate(r.frame,1/60)
+    end
+    assert(paints==480 and m.threatReads<=480+(n-8)*10)
+    assert(writes<=80 and m.pairReads<=80)
+    report("busy")
+    for i=1,n do m.Event("NAME_PLATE_UNIT_REMOVED","nameplate"..i) end
+    assert(next(r.model.entries)==nil and r.model.count==0 and not v.rows[1].unit)
+    report("remove")
+end
+for _,n in ipairs({8,20,40}) do replay(n) end
+
+m,a,r,v=setup()
+for i=1,12 do m.Mob(i,true,3,0) end
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate6")
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate2")
+assert(v.rows[6].unit=="nameplate9" and v.rows[2].unit=="nameplate10")
+m.units.nameplate11.dead=true
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate3")
+assert(v.rows[3].unit=="nameplate12" and not r.model.entries.nameplate11)
+m.Target("nameplate1")
+m.Mob(1,false,0,3)
+assert(v.rows[1].selection.alpha==0 and v.rows[1].warning=="noAggro")
+
+m,a,r,v=setup()
+for i=1,10 do m.Mob(i,true,3,0) end
+m.units.nameplate2.tanking=false
+m.units.nameplate9.dead=true
+for i=1,5 do
+    m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1")
+    r.frame.scripts.OnUpdate(r.frame,0.021)
+    assert(v.rows[2].notice.text=="LOST")
+    assert((r.model.entries.nameplate9~=nil)==(i<5))
+end
+assert(v.footer.text=="+1 more")
+m.Event("UNIT_THREAT_SITUATION_UPDATE","player")
+m.Event("PLAYER_LEAVING_WORLD")
+assert(not r.pending and not r.frame.scripts.OnUpdate)
+
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+m.units.nameplate1.maxPower=200
+m.Event("UNIT_MAXPOWER","nameplate1")
+m.Event("UNIT_THREAT_LIST_UPDATE","nameplate2")
+m.Target("nameplate3")
+assert(r.pending and v.rows[3].selection.alpha==1)
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[1].background.color[4]==1)
+m.matchError=true; m.Target("nameplate4")
+m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1")
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.footer.text=="Target match unknown" and v.rows[3].selection.alpha==0)
+m.matchError=nil; r.Refresh()
+assert(v.rows[4].selection.alpha==1 and v.footer.text=="")
+
+-- Rebinding during the same frame must not inherit the previous occupant's
+-- marker, power background or pending warning.
+m.units.nameplate4.maxPower=500
+m.Event("UNIT_MAXPOWER","nameplate4")
+m.Mob(4,false,0,3)
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[4].selection.alpha==0 and v.rows[4].background.color[4]==0)
+assert(v.rows[4].notice.text=="LOST")
+
+-- A full stack must still register a newly engaged plate before later adds.
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+local ninth=m.Mob(9,nil,nil,nil)
+assert(not r.model.entries[ninth])
+m.units[ninth].tanking=false
+m.units[ninth].threatStatus=0
+reads=m.threatReads
+for i=1,100 do m.Event("UNIT_THREAT_LIST_UPDATE",ninth) end
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(m.threatReads==reads+9 and v.footer.text=="+1 more")
+m.Mob(10,true,3,0)
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate2")
+assert(v.rows[2].unit==ninth and v.rows[2].notice.text=="LOST")
+
+-- An event must not follow a recycled token into a later lifetime.
+m.Event("UNIT_FLAGS","nameplate10")
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate10")
+m.Mob(10,true,3,0)
+reads=m.threatReads
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(m.threatReads==reads+8)
+
+-- A visible enemy dies in the same pass that another becomes eligible.
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+ninth=m.Mob(9,nil,nil,nil)
+m.units[ninth].threatStatus=3
+m.units[ninth].tanking=true
+m.units.nameplate5.dead=true
+m.Event("UNIT_THREAT_SITUATION_UPDATE","player")
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[5].unit==ninth and r.model.count==8)
+
+-- Multiple threat events and an add can all precede the same frame.
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+for i=9,10 do m.Mob(i,nil,nil,nil) end
+for i=10,9,-1 do
+    local token="nameplate"..i
+    m.units[token].threatStatus=0
+    m.units[token].tanking=false
+    m.Event("UNIT_THREAT_LIST_UPDATE",token)
+end
+m.Mob(11,true,3,0)
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate7")
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate2")
+assert(v.rows[7].unit=="nameplate10" and v.rows[2].unit=="nameplate9")
+assert(r.pending and not next(r.queued) and not next(r.pendingPlates))
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[7].notice.text=="LOST" and v.footer.text=="+1 more")

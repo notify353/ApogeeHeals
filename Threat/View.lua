@@ -1,6 +1,7 @@
 local _, A = ...
 local V, S = {}, A.Style
 A.ThreatView = V
+local MAX_ROWS = A.ThreatModel.MAX_ROWS
 local width, rowHeight, header = 56, 7.5, 0
 local warnings = {
     lead={"LEAD", 0.28,0.74,0.46}, weak={"WEAK LEAD", 0.90,0.74,0.22},
@@ -13,15 +14,16 @@ local function finite(value)
 end
 -- Secret booleans go directly through native conversion to a native alpha sink.
 -- The returned alpha and frame visibility are never read back.
+local function setBooleanAlpha(region, value, yes, no)
+    if A.Access.Readable(value) then
+        if type(value) ~= "boolean" then error("unknown comparison") end
+        region:SetAlpha(value and yes or no)
+    else
+        region:SetAlpha(C_CurveUtil.EvaluateColorValueFromBoolean(value, yes, no))
+    end
+end
 function V.BooleanAlpha(region, value, yes, no)
-    local ok = pcall(function()
-        if A.Access.Readable(value) then
-            if type(value) ~= "boolean" then error("unknown comparison") end
-            region:SetAlpha(value and yes or no)
-        else
-            region:SetAlpha(C_CurveUtil.EvaluateColorValueFromBoolean(value, yes, no))
-        end
-    end)
+    local ok = pcall(setBooleanAlpha, region, value, yes, no)
     if not ok then region:SetAlpha(0) end
     return ok
 end
@@ -29,7 +31,7 @@ function V.Place()
     if InCombatLockdown() then return end
     local extent=width+28
     V.root:SetScale(S.scale*1.3)
-    V.root:SetSize(extent,8*rowHeight-0.5)
+    V.root:SetSize(extent, MAX_ROWS * rowHeight - 0.5)
     V.root:ClearAllPoints()
     V.root:SetPoint("TOPLEFT", UIParent, "CENTER", -extent/2, 3.5)
 end
@@ -80,6 +82,10 @@ local function clearNative(row)
         lane:SetAlpha(0); lane.mask:SetValue(100); lane.right:SetValue(100); lane.notice:SetText("")
     end
 end
+local function writeLane(lane, value, tanking)
+    if tanking then lane.mask:SetValue(100) else lane.mask:SetValue(value) end
+    lane.right:SetValue(value)
+end
 local function paintNative(lane, value, tanking)
     lane.notice:SetText("")
     if A.Access.Readable(value) then
@@ -92,10 +98,7 @@ local function paintNative(lane, value, tanking)
     end
     -- A tank lead value is not a deficit measurement. In particular, an
     -- opaque zero must stay neutral. Only the non-tanking lane exposes left.
-    local ok = pcall(function()
-        if tanking then lane.mask:SetValue(100) else lane.mask:SetValue(value) end
-        lane.right:SetValue(value)
-    end)
+    local ok = pcall(writeLane, lane, value, tanking)
     if not ok then
         lane.mask:SetValue(100); lane.right:SetValue(100); lane.notice:SetText("?")
     end
@@ -156,7 +159,7 @@ local function createRow(parent, index)
 end
 function V.Create()
     V.root = CreateFrame("Frame",nil,UIParent)
-    V.root:SetScale(S.scale*1.1); V.root:SetSize(width+42,8*rowHeight-0.5)
+    V.root:SetScale(S.scale*1.1); V.root:SetSize(width + 42, MAX_ROWS * rowHeight - 0.5)
     V.root:SetMovable(false); V.root:SetClampedToScreen(true); V.root:EnableMouse(false)
     V.handle = CreateFrame("Button",nil,V.root); V.handle:EnableMouse(false)
     V.handle:SetPoint("TOPLEFT",0,0); V.handle:SetSize(width,header)
@@ -165,7 +168,7 @@ function V.Create()
     V.title:SetAlpha(0); V.handle:Hide()
     V.footer = S.CleanText(V.root,5); V.footer:SetPoint("BOTTOMLEFT",0,0); V.footer:SetTextColor(unpack(S.muted)); V.footer:SetAlpha(0)
     V.rows = {}
-    for i=1,8 do V.rows[i] = createRow(V.root,i) end
+    for i = 1, MAX_ROWS do V.rows[i] = createRow(V.root, i) end
     V.Place(); V.Clear()
 end
 -- Independent implementation using Blizzard's documented native container API.
@@ -215,22 +218,52 @@ end
 function V.ClearRow(row)
     if row.cleared and not row.debuffUnit then return end
     for _,container in ipairs(row.debuffContainers or {}) do container:SetEnabled(false) end
-    row.debuffUnit = nil; row.cleared = true
+    row.debuffUnit = nil
+    row.eraIcons = nil
+    row.cleared = true
     for _,label in ipairs(row.debuffs) do label:SetText(""); label:Hide() end
     for _,icon in ipairs(row.demoIcons) do icon:Hide() end
     for _,frame in ipairs(row.demoFrames) do frame:Hide() end
     row.demoCount:Hide()
     clearNative(row)
     row.relativeMode = nil
-    row:SetAlpha(0); row.notice:SetText("")
+    row.lastNotice, row.targetChecked = nil, nil
+    row:SetAlpha(0)
+    row.notice:SetText("")
     row.left:SetValue(0); row.right:SetValue(0)
-    row.selection:SetAlpha(0); V.PaintManaBackground(row,false); row.unit = nil
+    row.selection:SetAlpha(0)
+    V.PaintManaBackground(row, false)
+    row.unit = nil
 end
 function V.Clear()
     for _,row in ipairs(V.rows) do V.ClearRow(row) end
     V.footer:SetText("")
+    V.footerText = nil
 end
-function V.PaintWarning(row, warning)
+
+-- Cache only whether the comparison succeeded. The result can be opaque.
+function V.UpdateTargetMarker(row)
+    local ok, same = pcall(UnitIsUnit, row.unit, "target")
+    if not ok then row.selection:SetAlpha(0) end
+    row.targetChecked = ok and V.BooleanAlpha(row.selection, same, 1, 0)
+end
+
+function V.UpdateFooter(visible, waiting, targetsKnown)
+    local text = ""
+    if not targetsKnown then
+        text = "Target match unknown"
+    elseif visible == 0 then
+        text = InCombatLockdown() and "No tracked enemies - show nameplates" or "Idle - no tracked enemies"
+    elseif waiting > 0 then
+        text = "+" .. waiting .. " more"
+    end
+    if V.footerText ~= text then
+        V.footer:SetText(text)
+        V.footerText = text
+    end
+end
+
+function V.PaintWarning(row, warning, unavailable)
     warning = warnings[warning] and warning or "unknown"
     local info = warnings[warning]
     if row.warning ~= warning then
@@ -243,7 +276,11 @@ function V.PaintWarning(row, warning)
         end
         row.notice:SetTextColor(info[2],info[3],info[4],1)
     end
-    row.notice:SetText(warning == "noAggro" and "LOST" or (warning == "unknown" and "?" or ""))
+    local notice = warning == "noAggro" and "LOST" or unavailable or (warning == "unknown" and "?" or "")
+    if row.lastNotice ~= notice then
+        row.notice:SetText(notice)
+        row.lastNotice = notice
+    end
 end
 function V.PaintCentered(row, percentage)
     -- Public-only transform. Never subtract/compare a restricted percentage.
@@ -307,6 +344,11 @@ function V.PaintManaBackground(row, mana, native)
     end
     row.manaNative = native == true
 end
+local function writeMana(row, maximum)
+    row.mana:SetValue(maximum)
+    row.nativeTank.mana:SetValue(maximum)
+    row.nativeRaw.mana:SetValue(maximum)
+end
 function V.PaintIdentity(row, unit)
     local kind = A.Access.Read(UnitPowerType,unit)
     if kind == 0 then
@@ -319,20 +361,20 @@ function V.PaintIdentity(row, unit)
         -- Restricted maximum goes straight to native bars, including masks
         -- anchored to the native threat fill. No Lua numeric inspection.
         V.PaintManaBackground(row,false,true)
-        local painted = pcall(function()
-            row.mana:SetValue(maximum)
-            row.nativeTank.mana:SetValue(maximum)
-            row.nativeRaw.mana:SetValue(maximum)
-        end)
+        local painted = pcall(writeMana, row, maximum)
         if not painted then V.PaintManaBackground(row,false) end
     else V.PaintManaBackground(row,false) end
 end
-function V.Paint(row, unit, warning, ok, tanking, rawPercentage)
-    row.cleared = false
-    row.unit = unit; row:SetAlpha(1); V.PaintIdentity(row,unit); V.PaintWarning(row,warning)
-    A.ThreatModel.PaintDebuffs(row,unit)
-    local unavailable = V.PaintRelative(row,unit,ok,tanking,rawPercentage)
-    if unavailable and warning ~= "noAggro" then row.notice:SetText(unavailable) end
+function V.Paint(row, unit, warning, ok, tanking, rawPercentage, threatOnly)
+    if row.unit ~= unit then
+        row.cleared = false
+        row.unit = unit
+        row:SetAlpha(1)
+    end
+    if not threatOnly then V.PaintIdentity(row, unit) end
+    A.ThreatModel.PaintDebuffs(row, unit)
+    local unavailable = V.PaintRelative(row, unit, ok, tanking, rawPercentage)
+    V.PaintWarning(row, warning, unavailable)
 end
 local demoRows = {
     {"War Tank", "lead", 182, false},

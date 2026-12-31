@@ -56,12 +56,7 @@ function A.ThreatView.PrepareDebuffs()
     -- The fixed icon/count regions already exist before combat. No native
     -- aura containers or protected geometry are created for this Era display.
 end
-function A.ThreatModel.PaintDebuffs(row, unit)
-    for i=1,3 do
-        row.demoIcons[i]:Hide(); row.demoFrames[i]:Hide()
-        row.debuffs[i]:SetText(""); row.debuffs[i]:Hide()
-    end
-    row.demoCount:SetText(""); row.demoCount:Hide(); row.debuffUnit=nil
+local function readDebuffs(unit)
     if not A.Access.Readable(unit) or type(unit)~="string" or not unit:match("^nameplate%d+$")
         or not C_UnitAuras or type(C_UnitAuras.GetAuraDataByIndex)~="function" then return end
     local found, complete = {}, false
@@ -85,12 +80,29 @@ function A.ThreatModel.PaintDebuffs(row, unit)
         end
     end
     if not complete then return end
-    row.debuffUnit=unit
-    for family, data in pairs(found) do
-        row.demoIcons[family]:SetAlpha(1)
-        row.demoIcons[family]:Show(); row.demoFrames[family]:Show()
-        if family==1 then
-            row.demoCount:SetText(data.count); row.demoCount:SetShown(data.count~="")
+    return found
+end
+
+function A.ThreatModel.PaintDebuffs(row, unit)
+    -- Compare only a complete, public display result. A failed scan clears
+    -- previous icons immediately and never prevents the next scan.
+    local found = readDebuffs(unit)
+    local previous = row.eraIcons
+    for i=1,3 do
+        local active = found and found[i] ~= nil or false
+        local shown = previous and previous[i] ~= nil or false
+        if active ~= shown then
+            if active then row.demoIcons[i]:SetAlpha(1) end
+            row.demoIcons[i]:SetShown(active)
+            row.demoFrames[i]:SetShown(active)
         end
     end
+    local count = found and found[1] and found[1].count or ""
+    local oldCount = previous and previous[1] and previous[1].count or ""
+    if count ~= oldCount then
+        row.demoCount:SetText(count)
+        row.demoCount:SetShown(count ~= "")
+    end
+    row.eraIcons = found
+    row.debuffUnit = found and unit or nil
 end
