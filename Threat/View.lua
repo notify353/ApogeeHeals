@@ -3,6 +3,8 @@ local V, S = {}, A.Style
 A.ThreatView = V
 local MAX_ROWS = A.ThreatModel.MAX_ROWS
 local width, rowHeight, header = 56, 7.5, 0
+local hudScale = S.scale * 1.3
+local castColor = {1, 180/255, 70/255, 1}
 local warnings = {
     lead={"LEAD", 0.28,0.74,0.46}, weak={"WEAK LEAD", 0.90,0.74,0.22},
     noLead={"NO LEAD", 0.92,0.48,0.24}, noAggro={"NO AGGRO", 0.86,0.30,0.30},
@@ -30,7 +32,7 @@ end
 function V.Place()
     if InCombatLockdown() then return end
     local extent=width+28
-    V.root:SetScale(S.scale*1.3)
+    V.root:SetScale(hudScale)
     V.root:SetSize(extent, MAX_ROWS * rowHeight - 0.5)
     V.root:ClearAllPoints()
     V.root:SetPoint("TOPLEFT", UIParent, "CENTER", -extent/2, 3.5)
@@ -103,6 +105,52 @@ local function paintNative(lane, value, tanking)
         lane.mask:SetValue(100); lane.right:SetValue(100); lane.notice:SetText("?")
     end
 end
+-- Two native fills share one footprint. The timer never owns the health bar.
+local function createStrip(row, overlay)
+    local track = overlay:CreateTexture(nil,"OVERLAY")
+    track:SetPoint("BOTTOMRIGHT",overlay,"BOTTOMRIGHT",0,0)
+    track:SetSize(width/2,3/hudScale)
+    track:SetColorTexture(11/255,20/255,28/255,1)
+    track:SetAlpha(0)
+    row.stripTrack = track
+    row.health = bar(overlay,width/2,2/hudScale,"BOTTOMRIGHT",0,0)
+    row.cast = bar(overlay,width/2,2/hudScale,"BOTTOMRIGHT",0,0)
+    row.health:SetStatusBarColor(163/255,230/255,244/255,1)
+    row.cast:SetStatusBarColor(unpack(castColor))
+    row.health:SetAlpha(0)
+    row.cast:SetAlpha(0)
+end
+
+local function showStrip(row, mode)
+    if row.stripMode == mode then return end
+    row.stripMode = mode
+    row.stripTrack:SetAlpha(mode and 1 or 0)
+    row.health:SetAlpha(mode == "health" and 1 or 0)
+    row.cast:SetAlpha(mode == "cast" and 1 or 0)
+end
+
+-- Keep restricted values in native sinks. No percentage math or color curve.
+local function writeHealth(bar, unit)
+    local maximum, current = UnitHealthMax(unit), UnitHealth(unit)
+    if A.Access.Readable(maximum) and (type(maximum) ~= "number" or maximum <= 0) then return false end
+    if A.Access.Readable(current) and type(current) ~= "number" then return false end
+    bar:SetMinMaxValues(0,maximum)
+    bar:SetValue(current)
+    return true
+end
+
+function V.PaintStrip(row, checkSpell)
+    local timed, active
+    if checkSpell then timed, active = A.UnitAPI.PaintCast(row.cast, row.unit, castColor) end
+    if timed then
+        showStrip(row, "cast")
+    else
+        local ok, painted = pcall(writeHealth, row.health, row.unit)
+        showStrip(row, ok and painted and "health" or nil)
+    end
+    return active
+end
+
 local function createRow(parent, index)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(width,7); row:SetPoint("TOPLEFT",V.root,"TOPLEFT",0,-header-(index-1)*rowHeight)
@@ -120,6 +168,7 @@ local function createRow(parent, index)
     if finite(level) then overlay:SetFrameLevel(level+5) end
     row.reference = overlay:CreateTexture(nil,"OVERLAY"); row.reference:SetSize(0.5,7)
     row.reference:SetPoint("TOPLEFT",row,"TOPLEFT",width/2,0); row.reference:SetColorTexture(0.83,0.87,0.85,0.25)
+    createStrip(row, overlay)
     row.notice = S.Text(overlay,5); row.notice:SetPoint("TOPRIGHT",-2,0); row.notice:SetSize(21,7)
     row.notice:SetJustifyH("RIGHT"); row.notice:Hide()
     -- A chrome-gray base remains visible when the native target highlight is off.
@@ -217,6 +266,14 @@ function V.PrepareDebuffs()
 end
 function V.ClearRow(row)
     if row.cleared and not row.debuffUnit then return end
+    if row.unit then
+        row:UnregisterAllEvents()
+        row.health:SetValue(0)
+        row.cast:SetMinMaxValues(0,100)
+        row.cast:SetValue(0)
+    end
+    row.stripPending, row.stripRetry, row.stripUnbound = nil, nil, nil
+    showStrip(row, nil)
     for _,container in ipairs(row.debuffContainers or {}) do container:SetEnabled(false) end
     row.debuffUnit = nil
     row.eraIcons = nil
@@ -386,6 +443,21 @@ local demoRows = {
     {"Solo comparison", "lead", nil, false, "-"},
     {"Selected enemy", "lead", 145, true},
 }
+local demoHealth = {86,82,68,92,34,47,21,77}
+local function paintDemoStrip(row, i, time)
+    local t = time % 12
+    if i == 2 and t >= 1 and t < 4 then
+        row.cast:SetValue((t-1)*100/3)
+        showStrip(row,"cast")
+    elseif i == 4 and t >= 2 and t < 6 then
+        row.cast:SetValue((6-t)*25)
+        showStrip(row,"cast")
+    else
+        row.health:SetMinMaxValues(0,100)
+        row.health:SetValue(demoHealth[i] * (1-t/20))
+        showStrip(row,"health")
+    end
+end
 function V.PaintDemo(time)
     local phase = (time%24)/12
     local depth = phase <= 1 and phase or 2-phase
@@ -393,6 +465,7 @@ function V.PaintDemo(time)
     for i,sample in ipairs(demoRows) do
         local row = V.rows[i]
         V.ClearRow(row); row.cleared = false; row:SetAlpha(1)
+        paintDemoStrip(row,i,time)
         local warning, percentage = sample[2],sample[3]
         if i == 2 then
             percentage = 180-110*depth

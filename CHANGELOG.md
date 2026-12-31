@@ -1,5 +1,7 @@
 ## Unreleased - 2026-12-31
 
+- Show enemy health on the right half of each tank threat row. Timed casts and channels temporarily replace the cyan health line with amber progress.
+
 - Skip confirmed totems in the tank threat stack. Keep tracking enemies when WoW hides their creature type.
 
 - Separate threat event handling, row assignment and display updates for easier maintenance.

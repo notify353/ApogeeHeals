@@ -74,19 +74,25 @@ function U.PaintClassColor(label, classToken)
         if A.Access.Readable(color) and color then label:SetTextColor(color:GetRGB()) end
     end)
 end
-local function hasCast(info, unit, idIndex)
-    if type(info) ~= "function" then return false end
-    local ok, active = pcall(function()
-        local values = { info(unit) }
-        -- Cast-bar IDs are documented NeverSecret; still guard before branching.
-        local id = values[idIndex]
-        if A.Access.Readable(id) and id ~= nil then return true end
-        local name = values[1]
-        return A.Access.Readable(name) and type(name) == "string" and name ~= ""
-    end)
-    return ok and active == true
+local function activeCast(idIndex, ok, ...)
+    if not ok then return false end
+    -- Check the public cast-bar ID without allocating a table of spell data.
+    local id, name = select(idIndex, ...), ...
+    return (A.Access.Readable(id) and id ~= nil)
+        or (A.Access.Readable(name) and type(name) == "string" and name ~= "")
 end
-function U.PaintCast(bar, unit)
+local function hasCast(info, unit, idIndex)
+    return type(info) == "function" and activeCast(idIndex, pcall(info, unit))
+end
+local targetCastColor = {0.95, 0.65, 0.20, 1}
+local function setCastTimer(bar, duration, unit, interpolation, direction, color)
+    local timer = duration(unit)
+    if A.Access.Readable(timer) and timer == nil then return false end
+    bar:SetTimerDuration(timer, interpolation, direction)
+    bar:SetStatusBarColor(unpack(color))
+    return true
+end
+function U.PaintCast(bar, unit, color)
     local directions = Enum and Enum.StatusBarTimerDirection
     local interpolation = Enum and Enum.StatusBarInterpolation
     if not directions or not interpolation or type(bar.SetTimerDuration) ~= "function" then return false end
@@ -98,11 +104,10 @@ function U.PaintCast(bar, unit)
     end
     if type(duration) ~= "function" or direction == nil then return false end
     -- Pass the duration directly to the native timer sink; never read timestamps
-    -- or do arithmetic/comparisons on restricted cast data. Failure leaves power.
-    return pcall(function()
-        bar:SetTimerDuration(duration(unit), interpolation.Immediate, direction)
-        bar:SetStatusBarColor(0.95, 0.65, 0.20, 1)
-    end)
+    -- or do arithmetic/comparisons on restricted cast data.
+    local ok, painted = pcall(setCastTimer, bar, duration, unit, interpolation.Immediate, direction, color or targetCastColor)
+    -- A confirmed spell may briefly lack a usable duration at startup.
+    return ok and painted, true
 end
 function U.PaintClassStrip(strip, classToken)
     strip:SetColorTexture(unpack(A.Style.muted))

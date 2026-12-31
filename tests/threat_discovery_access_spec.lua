@@ -43,15 +43,23 @@ print("PASS nameplate discovery skips denied/secret objects before native access
 m.combat = false
 local id, checks, samples = nil, 0, 0
 C_NamePlate.GetNamePlates = function() return {allowed} end
-m.units.nameplate1 = {hostile=true}
+m.units.nameplate1 = {hostile=true, health=78, maxHealth=100}
+local timer = m.Secret()
+UnitCastingInfo = function(unit) if unit == "nameplate1" and timer then return "Cast" end end
+UnitCastingDuration = function() return timer end
 UnitCreatureType = function() checks = checks + 1; return m.Secret(), id end
 UnitDetailedThreatSituation = function() samples = samples + 1; return true, 3 end
 UnitThreatLeadSituation = function() return 0 end
 UnitThreatPercentageOfLead = function() return 150 end
 a.Threat.SetEnabled(true)
 assert(checks == 1 and samples > 0 and a.Threat.model.count == 1)
+local row = a.ThreatView.rows[1]
+assert(row.cast.alpha == 1 and rawequal(row.cast.duration, timer) and row.health.alpha == 0)
+m.Event("UNIT_SPELLCAST_STOP", "nameplate1")
 samples = 0
 m.Event("PLAYER_LEAVING_WORLD")
+assert(row.cast.alpha == 0 and row.health.alpha == 0 and not next(row.events))
+timer = nil
 id = 11
 m.Event("PLAYER_ENTERING_WORLD")
 assert(checks == 2 and samples == 0 and a.Threat.model.count == 0)
@@ -59,4 +67,5 @@ id = 7
 m.Event("NAME_PLATE_UNIT_ADDED", "nameplate1")
 a.Threat.frame.scripts.OnUpdate(a.Threat.frame, 0.11)
 assert(checks == 3 and samples == 2 and a.Threat.model.count == 1)
-print("PASS totem filtering survives zoning and nameplate reuse")
+assert(row.cast.alpha == 0 and row.health.alpha == 1 and row.health.value == 78)
+print("PASS totem filtering and active cast cleanup survive zoning and nameplate reuse")

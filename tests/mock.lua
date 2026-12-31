@@ -74,6 +74,7 @@ function M.New()
         self.scripts[k] = function(...) if previous then previous(...) end; v(...) end
     end
     function methods:RegisterEvent(e) self.events[e] = true end
+    function methods:RegisterUnitEvent(e, unit) self.events[e] = assert(unit); return true end
     function methods:UnregisterEvent(e) self.events[e] = nil end
     function methods:UnregisterAllEvents() self.events = {} end
     function methods:CreateTexture(_, layer) local t=object("Texture", nil, self); t.drawLayer=layer; return t end
@@ -254,7 +255,10 @@ function M.New()
         local count = #m.frames
         for i = 1, count do
             local frame = m.frames[i]
-            if frame.events[event] and frame.scripts.OnEvent then frame.scripts.OnEvent(frame, event, ...) end
+            local filter = frame.events[event]
+            if filter and (filter == true or filter == (...)) and frame.scripts.OnEvent then
+                frame.scripts.OnEvent(frame, event, ...)
+            end
         end
     end
     function m.Load()

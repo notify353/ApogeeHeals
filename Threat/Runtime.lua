@@ -3,6 +3,7 @@ local Runtime, Model, View = {}, A.ThreatModel, A.ThreatView
 A.Threat = Runtime
 
 local RECOVERY_INTERVAL = 0.1
+local STRIP_RETRY_INTERVAL = 0.5
 local DEMO_INTERVAL = 0.05
 local TOTEM_TYPE_ID = 11
 
@@ -20,6 +21,7 @@ function Runtime.Reset()
     Runtime.lastRefresh = 0
     Runtime.elapsed = 0
     Runtime.pending = nil
+    Runtime.stripsPending = nil
     -- The list preserves event order. The set collapses repeated events.
     Runtime.pendingPlates = {}
     Runtime.queued = {}
@@ -71,6 +73,43 @@ function Runtime.Discover()
     end
 end
 
+-- Only occupied rows receive these events. Use the bound unit, never the
+-- possibly restricted event payload. A hit must not queue a threat refresh.
+local stripEvents = {
+    "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED",
+    "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET",
+    "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START",
+    "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
+}
+local function registerStripEvents(row, unit)
+    for _,event in ipairs(stripEvents) do
+        if row:RegisterUnitEvent(event, unit) == false then return false end
+    end
+    return true
+end
+
+local function onStripEvent(row, event)
+    if not row.unit then return end
+    if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+        if row.stripMode == "cast" or row.stripPending then return end
+        row.stripPending = "health"
+    else
+        row.stripPending = "spell"
+    end
+    Runtime.stripsPending = true
+end
+
+local function refreshStrip(row, checkSpell)
+    row.stripPending = nil
+    local active = View.PaintStrip(row, checkSpell)
+    -- Only a spell check consumes a retry. Hits must not postpone recovery
+    -- of late timers, missed stops or incomplete event subscriptions.
+    if checkSpell then row.stripRetry = nil end
+    if not row.stripRetry and (active or not row.stripMode or row.stripUnbound) then
+        row.stripRetry = Runtime.lastRefresh + Runtime.elapsed + STRIP_RETRY_INTERVAL
+    end
+end
+
 -- A new plate can claim a free slot immediately. Use the same reading for
 -- its first paint so restricted values never need to be stored in the model.
 local function updateEnemy(unit, reason)
@@ -79,7 +118,16 @@ local function updateEnemy(unit, reason)
     if reason == "added" then Model.Fill(Runtime.model) end
     if entry and entry.slot then
         local row = View.rows[entry.slot]
+        local changed = row.unit ~= unit
+        if changed and row.unit then View.ClearRow(row) end
         View.Paint(row, unit, warning, ok, tanking, raw, reason == "threat")
+        if changed then
+            local ok, registered = pcall(registerStripEvents, row, unit)
+            row.stripUnbound = not (ok and registered)
+            refreshStrip(row, true)
+        elseif row.stripRetry and Runtime.lastRefresh >= row.stripRetry then
+            refreshStrip(row, true)
+        end
     end
 end
 
@@ -212,6 +260,12 @@ local function updateLive(_, elapsed)
     elseif Runtime.pending then
         refreshPending()
     end
+    if Runtime.stripsPending then
+        Runtime.stripsPending = nil
+        for _,row in ipairs(View.rows) do
+            if row.stripPending then refreshStrip(row, row.stripPending == "spell") end
+        end
+    end
 end
 
 local function updateDemo(_, elapsed)
@@ -301,6 +355,7 @@ end
 
 function Runtime.Start()
     View.Create()
+    for _,row in ipairs(View.rows) do row:SetScript("OnEvent", onStripEvent) end
     Runtime.frame = CreateFrame("Frame")
     for _, event in ipairs({
         "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",

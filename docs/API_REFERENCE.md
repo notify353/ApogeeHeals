@@ -1,3 +1,18 @@
+## Tank threat health and spell progress - 2026-12-31
+
+The Forever 71619 / 16001 export covers UnitDocumentation.lua,
+SimpleFrameAPIDocumentation.lua and SimpleStatusBarAPIDocumentation.lua.
+RegisterUnitEvent scopes health and spell updates to occupied nameplates.
+Use the bound unit even when event arguments are restricted. Pass health
+and maximum health to native status bars without calculating a percentage.
+
+Use the target frame's cast lookup and native timer. UnitCastingDuration
+and UnitChannelDuration can return nothing. A missing or rejected duration
+leaves health visible. Recheck the current spell on stop events to handle
+overlapping casts. The existing recovery pass checks active timers and failed
+displays after half a second. Native combat delivery and visibility still
+need confirmation.
+
 ## Tank threat totem filter - 2026-12-31
 
 The central Forever 71619 / 16001 export verifies UnitCreatureType in

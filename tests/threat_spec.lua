@@ -52,7 +52,12 @@ local unit=m.Mob(1,true,3,0)
 local row=v.rows[1]
 assert(#v.rows==8 and v.gates==nil and not row.protected and next(row.attributes)==nil)
 assert(row.left.reverseFill and not row.right.reverseFill and row.left.width==row.right.width)
-assert(row.left.height==7 and row.health==nil and row.height==7)
+assert(row.left.height==7 and row.height==7)
+for _,strip in ipairs({row.health,row.cast}) do
+    assert(strip.width==row.right.width and math.abs(strip.height*2.6-2)<0.01)
+    assert(strip.point[1]=="BOTTOMRIGHT" and not strip.reverseFill and not strip.mouse)
+    assert(not strip.scripts.OnUpdate)
+end
 assert(row.right.value==50 and row.left.value==0 and row.notice.text=="")
 for _,case in ipairs({{0,100,0},{70,30,0},{95,5,0},{100,0,0},{112,0,12},{150,0,50},{250,0,100}}) do
     assert(v.PaintCentered(row,case[1])); assert(row.left.value==case[2] and row.right.value==case[3])
@@ -113,7 +118,7 @@ assert(a.ThreatModel.Classify(opaque,true,3)=="unknown")
 print("PASS centered threat: both directions, empty equality, capped ends, independent aggro loss and guarded restricted arithmetic")
 
 m,a,r,v=setup(); unit=m.Mob(1,true,3,0); row=v.rows[1]
-assert(row.health==nil and row.background.color[4]==0)
+assert(row.health.alpha==1 and row.health.value==50 and row.cast.alpha==0 and row.background.color[4]==0)
 m.units[unit].maxPower=200; m.units[unit].level=20; r.Refresh()
 assert(row.background.color[3]==0.32 and row.background.color[4]==1 and row.level==nil and row.name==nil)
 assert(row.nativeTank.mask.color[4]==0 and row.nativeRaw.mask.color[4]==0 and row.rail==nil)
@@ -146,8 +151,121 @@ r.Refresh(); assert(row.mana.value==0 and row.nativeTank.mana.value==0)
 row.nativeRaw.mana.SetValue=originalSet; r.Refresh()
 m.Event("NAME_PLATE_UNIT_REMOVED",unit)
 assert(row.mana.value==0 and row.nativeTank.mana.value==0 and row.nativeRaw.mana.value==0)
-assert(row.left.value==0 and row.right.value==0 and row.health==nil and row.name==nil and row.level==nil)
-print("PASS threat-only rows, mana-type background and stale-data cleanup")
+assert(row.left.value==0 and row.right.value==0 and row.name==nil and row.level==nil)
+assert(row.health.alpha==0 and row.cast.alpha==0)
+print("PASS compact threat rows, mana-type background and stale-data cleanup")
+
+-- The shared strip follows a visible plate independently of the threat read queue.
+do
+    local m,_,r,v=setup()
+    local healthReads,castReads=0,0
+    local getHealth=UnitHealth
+    UnitHealth=function(u) healthReads=healthReads+1; return getHealth(u) end
+    UnitCastingInfo=function(u)
+        castReads=castReads+1
+        if m.units[u].casting then return m.Secret(),nil,nil,nil,nil,nil,nil,nil,nil,101 end
+    end
+    UnitChannelInfo=function(u) if m.units[u].channeling then return "Channel" end end
+    UnitCastingDuration=function(u) return m.units[u].duration end
+    UnitChannelDuration=UnitCastingDuration
+    local function tick(seconds) r.frame.scripts.OnUpdate(r.frame,seconds or 0.001) end
+    for i=1,9 do m.Mob(i,true,3,0,7) end
+    m.Mob(10,true,3,0,11)
+    local first,second=v.rows[1],v.rows[2]
+    local u,w=first.unit,second.unit
+    local caster,channeler=m.units[u],m.units[w]
+    local reads=m.threatReads
+    m.combat=true
+    for _,token in ipairs({"nameplate9","nameplate10"}) do
+        m.Event("UNIT_HEALTH",token); m.Event("UNIT_SPELLCAST_START",token)
+    end
+    tick()
+    assert(healthReads==8 and castReads==8 and m.threatReads==reads)
+    caster.health,caster.maxHealth=m.Secret(),m.Secret()
+    for i=1,25 do m.Event("UNIT_HEALTH",u); m.Event("UNIT_MAXHEALTH",u) end
+    tick()
+    assert(healthReads==9 and castReads==8 and rawequal(first.health.value,caster.health)
+        and rawequal(first.health.max,caster.maxHealth))
+    assert(first.health.color[1]==163/255 and first.health.color[2]==230/255 and first.health.color[3]==244/255)
+
+    caster.casting,caster.duration=true,m.Secret()
+    channeler.channeling,channeler.duration=true,m.Secret()
+    for i=1,25 do m.Event("UNIT_SPELLCAST_START",u,m.Secret()); m.Event("UNIT_SPELLCAST_CHANNEL_START",w) end
+    tick()
+    assert(castReads==10 and first.cast.alpha==1 and first.health.alpha==0 and second.cast.alpha==1 and second.health.alpha==0)
+    assert(first.cast.color[1]==1 and first.cast.color[2]==180/255 and first.cast.color[3]==70/255)
+    assert(first.cast.direction==Enum.StatusBarTimerDirection.ElapsedTime and rawequal(first.cast.duration,caster.duration))
+    assert(second.cast.direction==Enum.StatusBarTimerDirection.RemainingTime and rawequal(second.cast.duration,channeler.duration))
+    caster.health,caster.maxHealth=52,100
+    local before=healthReads
+    m.Event("UNIT_HEALTH",u); tick()
+    assert(first.cast.alpha==1 and healthReads==before)
+    caster.duration=m.Secret()
+    m.Event("UNIT_SPELLCAST_DELAYED",u); tick()
+    assert(rawequal(first.cast.duration,caster.duration))
+    caster.casting=false
+    m.Event("UNIT_SPELLCAST_INTERRUPTED",u); tick()
+    assert(first.cast.alpha==0 and first.health.alpha==1 and first.health.value==52 and first.health.max==100)
+    assert(second.cast.alpha==1 and first.right.value==50 and m.threatReads==reads)
+    channeler.duration=m.Secret()
+    m.Event("UNIT_SPELLCAST_CHANNEL_UPDATE",w); m.Event("UNIT_SPELLCAST_STOP",w,"older spell"); tick()
+    assert(second.cast.alpha==1 and rawequal(second.cast.duration,channeler.duration))
+    channeler.channeling=false; channeler.health=33
+    m.Event("UNIT_SPELLCAST_CHANNEL_STOP",w); tick()
+    assert(second.cast.alpha==0 and second.health.alpha==1 and second.health.value==33)
+
+    -- Missing timing keeps current health. If neither display can be drawn, hide both.
+    caster.casting,caster.duration=true,nil
+    m.Event("UNIT_SPELLCAST_START",u); tick()
+    assert(first.cast.alpha==0 and first.health.alpha==1 and first.health.value==52)
+    caster.duration=m.Secret()
+    for i=1,7 do m.Event("UNIT_HEALTH",u); tick(0.1) end
+    assert(first.cast.alpha==1 and rawequal(first.cast.duration,caster.duration))
+    reads=m.threatReads
+    m.timerError=true; caster.health=nil
+    m.Event("UNIT_HEALTH",u); m.Event("UNIT_SPELLCAST_DELAYED",u); tick()
+    assert(first.cast.alpha==0 and first.health.alpha==0 and first.right.value==50 and m.threatReads==reads)
+    m.timerError=false
+    -- Only missing data and active casts need recovery after missed events.
+    caster.casting=false; caster.health=41
+    tick(0.6)
+    assert(first.health.alpha==1 and first.health.value==41)
+    caster.casting=true; m.Event("UNIT_SPELLCAST_START",u); tick()
+    assert(first.cast.alpha==1 and first.health.alpha==0)
+    caster.casting=false; caster.health=29
+    tick(0.6)
+    assert(first.cast.alpha==0 and first.health.alpha==1 and first.health.value==29)
+    local lastHealth,lastCast=healthReads,castReads
+    for i=1,10 do tick(0.1) end
+    assert(healthReads==lastHealth and castReads==lastCast)
+
+    -- Promotion seeds a spell already in progress. Reuse drops the previous binding and queued work.
+    m.units.nameplate9.casting,m.units.nameplate9.duration=true,m.Secret()
+    m.Event("NAME_PLATE_UNIT_REMOVED",u)
+    assert(first.unit=="nameplate9" and first.cast.alpha==1 and rawequal(first.cast.duration,m.units.nameplate9.duration))
+    m.Event("UNIT_SPELLCAST_STOP","nameplate9")
+    m.Mob(9,true,3,0,7)
+    before=castReads
+    tick()
+    assert(first.cast.alpha==0 and first.health.alpha==1 and first.health.value==50 and castReads==before)
+
+    -- If a spell subscription fails, ongoing health events cannot starve recovery.
+    local register=first.RegisterUnitEvent
+    first.RegisterUnitEvent=function(self,event,token)
+        if event=="UNIT_SPELLCAST_START" then return false end
+        return register(self,event,token)
+    end
+    m.Mob(9,true,3,0,7)
+    m.units.nameplate9.casting,m.units.nameplate9.duration=true,m.Secret()
+    for i=1,7 do m.Event("UNIT_HEALTH","nameplate9"); tick(0.1) end
+    assert(first.cast.alpha==1 and first.health.alpha==0)
+    m.combat=false
+    r.SetEnabled(false)
+    for _,slot in ipairs(v.rows) do
+        assert(slot.health.alpha==0 and slot.cast.alpha==0 and not next(slot.events))
+    end
+    print("PASS threat strip: per-unit bursts, independent spells, fresh health, fallback, promotion and reuse")
+end
 
 m,a,r,v=setup()
 for i=1,10 do m.Mob(i,true,3,0) end
