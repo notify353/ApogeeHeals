@@ -433,3 +433,21 @@ m.units.nameplate5.dead=true
 m.Event("UNIT_THREAT_SITUATION_UPDATE","player")
 r.frame.scripts.OnUpdate(r.frame,0.01)
 assert(v.rows[5].unit==ninth and r.model.count==8)
+
+-- Multiple threat events and an add can all precede the same frame.
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+for i=9,10 do m.Mob(i,nil,nil,nil) end
+for i=10,9,-1 do
+    local token="nameplate"..i
+    m.units[token].threatStatus=0
+    m.units[token].tanking=false
+    m.Event("UNIT_THREAT_LIST_UPDATE",token)
+end
+m.Mob(11,true,3,0)
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate7")
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate2")
+assert(v.rows[7].unit=="nameplate10" and v.rows[2].unit=="nameplate9")
+assert(r.pending and not next(r.queued) and not next(r.pendingPlates))
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[7].notice.text=="LOST" and v.footer.text=="+1 more")

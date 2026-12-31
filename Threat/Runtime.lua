@@ -6,7 +6,7 @@ local function nameplate(unit)
 end
 function R.Reset()
     R.model, R.exposed = M.New(), {}; R.elapsed = 0; R.pending = nil
-    R.pendingPlates = {}
+    R.pendingPlates, R.queued = {}, {}
     V.Clear()
 end
 function R.Discover()
@@ -89,13 +89,22 @@ local function sample(unit, threatOnly)
     local entry = R.model.entries[unit]
     if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw,threatOnly) end
 end
+-- Use event order for newly engaged enemies. Flush before a plate changes
+-- lifetime so a later add cannot jump ahead of an earlier threat event.
+local function drainPlates(retired)
+    for i=1,#R.pendingPlates do
+        local unit = R.pendingPlates[i]
+        R.pendingPlates[i], R.queued[unit] = nil, nil
+        if unit ~= retired then sample(unit) end
+    end
+end
 function R.Refresh()
     if R.demo or R.suspended or A.db.threatEnabled ~= true then return end
     R.pending = nil; R.elapsed = 0
     for unit in pairs(R.exposed) do
-        R.pendingPlates[unit] = nil
-        sample(unit)
+        if not R.queued[unit] then sample(unit) end
     end
+    drainPlates()
     settle(true)
 end
 local function refreshPending()
@@ -108,22 +117,13 @@ local function refreshPending()
     for i=1,8 do sample(R.model.slots[i], threatOnly) end
 
     if R.model.dirty then
-        -- A visible unit disappeared during this pass. Discover replacements
-        -- now, even if the previous waiting list contains only dead units.
+        -- A death can open a vacancy during the visible pass itself.
         for unit in pairs(R.exposed) do
-            R.pendingPlates[unit] = nil
             local entry = R.model.entries[unit]
-            if not entry or not entry.slot then sample(unit) end
-        end
-    else
-        -- Queue newly engaged plates before later arrivals. A unit can
-        -- already have been promoted between the event and this frame.
-        for unit in pairs(R.pendingPlates) do
-            R.pendingPlates[unit] = nil
-            local entry = R.model.entries[unit]
-            if not entry or not entry.slot then sample(unit) end
+            if not R.queued[unit] and not (entry and entry.slot) then sample(unit) end
         end
     end
+    drainPlates()
     settle()
 end
 function R.ApplyEnabled()
@@ -178,7 +178,7 @@ function R.Start()
         if R.demo or R.suspended or A.db.threatEnabled ~= true then return end
         if event == "NAME_PLATE_UNIT_ADDED" and nameplate(unit) then
             -- Each added lifetime is new, even if the engine reuses the token.
-            R.pendingPlates[unit] = nil
+            drainPlates(unit)
             local entry = R.model.entries[unit]
             if entry and entry.slot then V.ClearRow(V.rows[entry.slot]) end
             M.Remove(R.model, unit); R.exposed[unit] = true
@@ -187,7 +187,7 @@ function R.Start()
             settle(false,unit,warning,ok,tanking,raw)
             return
         elseif event == "NAME_PLATE_UNIT_REMOVED" and nameplate(unit) then
-            R.pendingPlates[unit] = nil
+            drainPlates(unit)
             R.exposed[unit] = nil; M.Remove(R.model, unit)
             settle(); return
         elseif event == "PLAYER_TARGET_CHANGED" then
@@ -198,8 +198,9 @@ function R.Start()
             if A.Access.Readable(unit) and (unit == "player" or unit == "target"
                 or (nameplate(unit) and R.exposed[unit])) then
                 local entry = R.model.entries[unit]
-                if R.exposed[unit] and not (entry and entry.slot) then
-                    R.pendingPlates[unit] = true
+                if R.exposed[unit] and not (entry and entry.slot) and not R.queued[unit] then
+                    R.pendingPlates[#R.pendingPlates+1] = unit
+                    R.queued[unit] = true
                 end
                 if event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
                     R.pending = "power"
