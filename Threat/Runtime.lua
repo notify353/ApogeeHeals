@@ -33,7 +33,7 @@ function R.Discover()
 end
 -- Only a newly occupied slot needs a sample. Never retain opaque readings
 -- between calls, even when a plate token is recycled within one frame.
-local function settle(incoming, warning, ok, tanking, raw)
+local function settle(checkTarget, incoming, warning, ok, tanking, raw)
     repeat
         M.Fill(R.model)
         for i=1,8 do
@@ -62,41 +62,47 @@ local function settle(incoming, warning, ok, tanking, raw)
         local unit, row = R.model.slots[i], V.rows[i]
         if unit then
             visible = visible + 1
-            row.selection:SetAlpha(0)
-            local ok, same = pcall(UnitIsUnit,unit,"target")
-            if ok then
-                if not V.BooleanAlpha(row.selection,same,1,0) then comparisonsOK = false end
-            else comparisonsOK = false end
-        else V.ClearRow(row) end
+            if checkTarget or not row.matchOK then
+                local matched, same = pcall(UnitIsUnit,unit,"target")
+                if not matched then row.selection:SetAlpha(0) end
+                row.matchOK = matched and V.BooleanAlpha(row.selection,same,1,0)
+            end
+            if not row.matchOK then comparisonsOK = false end
+        end
     end
     local extra = count-visible
-    V.footer:SetText(extra > 0 and ("+" .. extra .. " more") or "")
-    if not comparisonsOK then V.footer:SetText("Target match unknown")
+    local text = ""
+    if not comparisonsOK then text = "Target match unknown"
     elseif visible == 0 then
-        V.footer:SetText(InCombatLockdown() and "No tracked enemies - show nameplates" or "Idle - no tracked enemies")
+        text = InCombatLockdown() and "No tracked enemies - show nameplates" or "Idle - no tracked enemies"
+    elseif extra > 0 then text = "+" .. extra .. " more" end
+    if V.footerText ~= text then
+        V.footer:SetText(text)
+        V.footerText = text
     end
 end
-local function sample(unit)
+local function sample(unit, threatOnly)
     local presence, warning, ok, tanking, raw = M.Sample(unit)
     -- An API failure does not establish safety or absence. Keep an unknown
     -- row for exposed hostile mobs when their participation is restricted.
     M.Observe(R.model, unit, presence, warning)
     local entry = R.model.entries[unit]
-    if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw) end
+    if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw,threatOnly) end
 end
 function R.Refresh()
     if R.demo or R.suspended or A.db.threatEnabled ~= true then return end
     R.pending = nil; R.elapsed = 0
     for unit in pairs(R.exposed) do sample(unit) end
-    settle()
+    settle(true)
 end
 local function refreshPending()
     -- Vacancies need discovery, even for broad player/target events.
     for i=1,8 do
         if not R.model.slots[i] then R.Refresh(); return end
     end
+    local threatOnly = R.pending == "threat"
     R.pending = nil
-    for i=1,8 do sample(R.model.slots[i]) end
+    for i=1,8 do sample(R.model.slots[i], threatOnly) end
     settle()
 end
 function R.ApplyEnabled()
@@ -156,16 +162,24 @@ function R.Start()
             M.Remove(R.model, unit); R.exposed[unit] = true
             local presence, warning, ok, tanking, raw = M.Sample(unit)
             M.Observe(R.model,unit,presence,warning)
-            settle(unit,warning,ok,tanking,raw)
+            settle(false,unit,warning,ok,tanking,raw)
             return
         elseif event == "NAME_PLATE_UNIT_REMOVED" and nameplate(unit) then
             R.exposed[unit] = nil; M.Remove(R.model, unit)
             settle(); return
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            settle(true); return
         elseif event:match("^UNIT_") then
             -- Coalesce combat bursts to the next frame. Native aura containers
             -- own their own events; unrelated units must not repaint this stack.
             if A.Access.Readable(unit) and (unit == "player" or unit == "target"
-                or (nameplate(unit) and R.exposed[unit])) then R.pending = true end
+                or (nameplate(unit) and R.exposed[unit])) then
+                if event == "UNIT_MAXPOWER" or event == "UNIT_DISPLAYPOWER" then
+                    R.pending = "power"
+                else
+                    R.pending = R.pending or "threat"
+                end
+            end
             return
         end
         R.Refresh()

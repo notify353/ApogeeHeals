@@ -222,15 +222,16 @@ function V.ClearRow(row)
     row.demoCount:Hide()
     clearNative(row)
     row.relativeMode = nil
+    row.lastNotice, row.matchOK = nil, nil
     row:SetAlpha(0); row.notice:SetText("")
     row.left:SetValue(0); row.right:SetValue(0)
     row.selection:SetAlpha(0); V.PaintManaBackground(row,false); row.unit = nil
 end
 function V.Clear()
     for _,row in ipairs(V.rows) do V.ClearRow(row) end
-    V.footer:SetText("")
+    V.footer:SetText(""); V.footerText = nil
 end
-function V.PaintWarning(row, warning)
+function V.PaintWarning(row, warning, unavailable)
     warning = warnings[warning] and warning or "unknown"
     local info = warnings[warning]
     if row.warning ~= warning then
@@ -243,7 +244,11 @@ function V.PaintWarning(row, warning)
         end
         row.notice:SetTextColor(info[2],info[3],info[4],1)
     end
-    row.notice:SetText(warning == "noAggro" and "LOST" or (warning == "unknown" and "?" or ""))
+    local notice = warning == "noAggro" and "LOST" or unavailable or (warning == "unknown" and "?" or "")
+    if row.lastNotice ~= notice then
+        row.notice:SetText(notice)
+        row.lastNotice = notice
+    end
 end
 function V.PaintCentered(row, percentage)
     -- Public-only transform. Never subtract/compare a restricted percentage.
@@ -327,12 +332,16 @@ function V.PaintIdentity(row, unit)
         if not painted then V.PaintManaBackground(row,false) end
     else V.PaintManaBackground(row,false) end
 end
-function V.Paint(row, unit, warning, ok, tanking, rawPercentage)
-    row.cleared = false
-    row.unit = unit; row:SetAlpha(1); V.PaintIdentity(row,unit); V.PaintWarning(row,warning)
+function V.Paint(row, unit, warning, ok, tanking, rawPercentage, threatOnly)
+    if row.unit ~= unit then
+        row.cleared = false
+        row.unit = unit
+        row:SetAlpha(1)
+    end
+    if not threatOnly then V.PaintIdentity(row,unit) end
     A.ThreatModel.PaintDebuffs(row,unit)
     local unavailable = V.PaintRelative(row,unit,ok,tanking,rawPercentage)
-    if unavailable and warning ~= "noAggro" then row.notice:SetText(unavailable) end
+    V.PaintWarning(row,warning,unavailable)
 end
 local demoRows = {
     {"War Tank", "lead", 182, false},
