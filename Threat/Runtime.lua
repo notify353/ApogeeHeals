@@ -31,18 +31,28 @@ function R.Discover()
         if ok and nameplate(unit) then R.exposed[unit] = true end
     end
 end
-function R.Refresh()
-    if R.demo or R.suspended or A.db.threatEnabled ~= true then return end
-    R.pending = nil; R.elapsed = 0
-    for unit in pairs(R.exposed) do
-        local presence, warning, ok, tanking, raw = M.Sample(unit)
-        -- An API failure does not establish safety or absence. Keep an unknown
-        -- row for exposed hostile mobs when their participation is restricted.
-        M.Observe(R.model, unit, presence, warning)
-        local entry = R.model.entries[unit]
-        if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw) end
-    end
-    M.Fill(R.model)
+-- Only a newly occupied slot needs a sample. Never retain opaque readings
+-- between calls, even when a plate token is recycled within one frame.
+local function settle(incoming, warning, ok, tanking, raw)
+    repeat
+        M.Fill(R.model)
+        for i=1,8 do
+            local unit, row = R.model.slots[i], V.rows[i]
+            if not unit then
+                V.ClearRow(row)
+            elseif row.unit ~= unit then
+                V.ClearRow(row)
+                if unit == incoming then
+                    V.Paint(row,unit,warning,ok,tanking,raw)
+                else
+                    local presence, state, success, held, percent = M.Sample(unit)
+                    M.Observe(R.model,unit,presence,state)
+                    if R.model.slots[i] then V.Paint(row,unit,state,success,held,percent) end
+                end
+            end
+        end
+        -- A waiting unit can die before its turn. Each retry removes a unit.
+    until not R.model.dirty
     -- All rows belong to stable nameplate lifetimes. Selection only paints
     -- an outline; it never creates a target placeholder or promotes a row.
     local comparisonsOK = true
@@ -52,10 +62,6 @@ function R.Refresh()
         local unit, row = R.model.slots[i], V.rows[i]
         if unit then
             visible = visible + 1
-            if row.unit ~= unit then
-                local _, warning, ok, tanking, raw = M.Sample(unit)
-                V.Paint(row,unit,warning,ok,tanking,raw)
-            end
             row.selection:SetAlpha(0)
             local ok, same = pcall(UnitIsUnit,unit,"target")
             if ok then
@@ -69,6 +75,19 @@ function R.Refresh()
     elseif visible == 0 then
         V.footer:SetText(InCombatLockdown() and "No tracked enemies - show nameplates" or "Idle - no tracked enemies")
     end
+end
+function R.Refresh()
+    if R.demo or R.suspended or A.db.threatEnabled ~= true then return end
+    R.pending = nil; R.elapsed = 0
+    for unit in pairs(R.exposed) do
+        local presence, warning, ok, tanking, raw = M.Sample(unit)
+        -- An API failure does not establish safety or absence. Keep an unknown
+        -- row for exposed hostile mobs when their participation is restricted.
+        M.Observe(R.model, unit, presence, warning)
+        local entry = R.model.entries[unit]
+        if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw) end
+    end
+    settle()
 end
 function R.ApplyEnabled()
     R.Reset(); V.Place()
@@ -123,8 +142,13 @@ function R.Start()
             local entry = R.model.entries[unit]
             if entry and entry.slot then V.ClearRow(V.rows[entry.slot]) end
             M.Remove(R.model, unit); R.exposed[unit] = true
+            local presence, warning, ok, tanking, raw = M.Sample(unit)
+            M.Observe(R.model,unit,presence,warning)
+            settle(unit,warning,ok,tanking,raw)
+            return
         elseif event == "NAME_PLATE_UNIT_REMOVED" and nameplate(unit) then
             R.exposed[unit] = nil; M.Remove(R.model, unit)
+            settle(); return
         elseif event:match("^UNIT_") then
             -- Coalesce combat bursts to the next frame. Native aura containers
             -- own their own events; unrelated units must not repaint this stack.

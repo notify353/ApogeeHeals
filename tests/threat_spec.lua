@@ -326,6 +326,7 @@ local function replay(n)
         m.threatReads,m.leadReads,paints,writes=0,0,0,0
     end
     for i=1,n do m.Mob(i,true,3,0) end
+    assert(m.threatReads==n and paints==8)
     report("add")
     for i=1,8 do
         local row=v.rows[i]
@@ -344,3 +345,15 @@ local function replay(n)
     report("remove")
 end
 for _,n in ipairs({8,20,40}) do replay(n) end
+
+m,a,r,v=setup()
+for i=1,12 do m.Mob(i,true,3,0) end
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate6")
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate2")
+assert(v.rows[6].unit=="nameplate9" and v.rows[2].unit=="nameplate10")
+m.units.nameplate11.dead=true
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate3")
+assert(v.rows[3].unit=="nameplate12" and not r.model.entries.nameplate11)
+m.Target("nameplate1")
+m.Mob(1,false,0,3)
+assert(v.rows[1].selection.alpha==0 and v.rows[1].warning=="noAggro")
