@@ -3,7 +3,9 @@ local Runtime, Model, View = {}, A.ThreatModel, A.ThreatView
 A.Threat = Runtime
 
 local RECOVERY_INTERVAL = 0.1
+local STRIP_RETRY_INTERVAL = 0.5
 local DEMO_INTERVAL = 0.05
+local TOTEM_TYPE_ID = 11
 
 local function isNameplate(unit)
     return A.Access.Readable(unit) and type(unit) == "string" and unit:match("^nameplate%d+$") ~= nil
@@ -16,8 +18,10 @@ end
 function Runtime.Reset()
     Runtime.model = Model.New()
     Runtime.exposed = {}
+    Runtime.lastRefresh = 0
     Runtime.elapsed = 0
     Runtime.pending = nil
+    Runtime.stripsPending = nil
     -- The list preserves event order. The set collapses repeated events.
     Runtime.pendingPlates = {}
     Runtime.queued = {}
@@ -40,12 +44,79 @@ local function readPlateUnit(plate)
     return plate:GetUnit()
 end
 
+-- Only a readable numeric type can exclude a plate. The first result is
+-- localized, and either result can be restricted in combat.
+local function isTotem(unit)
+    if type(UnitCreatureType) ~= "function" then return end
+    local ok, _, id = pcall(UnitCreatureType, unit)
+    if ok and A.Access.Readable(id) and type(id) == "number" and id > 0 and id % 1 == 0 then
+        return id == TOTEM_TYPE_ID
+    end
+end
+
+-- An exposed plate stores true when settled, or the time of its only retry.
+-- Never carry a result across nameplate lifetimes.
+local function admitPlate(unit)
+    local totem = isTotem(unit)
+    if totem then return end
+    local retryAt = totem == nil and (Runtime.lastRefresh + Runtime.elapsed + RECOVERY_INTERVAL)
+    Runtime.exposed[unit] = retryAt or true
+    return true
+end
+
 function Runtime.Discover()
     local plates = A.Access.Read(C_NamePlate and C_NamePlate.GetNamePlates)
     if type(plates) ~= "table" then return end
     for _, plate in pairs(plates) do
         local ok, unit = pcall(readPlateUnit, plate)
-        if ok and isNameplate(unit) then Runtime.exposed[unit] = true end
+        if ok and isNameplate(unit) and not Runtime.exposed[unit] then admitPlate(unit) end
+    end
+end
+
+-- Only occupied rows receive these events. Use the bound unit, never the
+-- possibly restricted event payload. A hit must not queue a threat refresh.
+local stripEvents = {
+    "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_DELAYED",
+    "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_FAILED_QUIET",
+    "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START",
+    "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
+}
+local function registerStripEvents(row, unit)
+    local complete = true
+    for _, event in ipairs(stripEvents) do
+        -- One unavailable event must not prevent later subscriptions.
+        local ok, registered = pcall(row.RegisterUnitEvent, row, event, unit)
+        if not ok or registered == false then complete = false end
+    end
+    return complete
+end
+
+local function onStripEvent(row, event)
+    if not row.unit then return end
+    if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+        if row.stripMode == "cast" or row.stripPending then return end
+        row.stripPending = "health"
+    elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+        row.stripPending = "start"
+    elseif row.stripPending ~= "start" then
+        -- An older stop can arrive in the same frame as a new start.
+        row.stripPending = "spell"
+    end
+    Runtime.stripsPending = true
+end
+
+local function refreshStrip(row, forceSpellCheck)
+    local pending = row.stripPending
+    row.stripPending = nil
+    local checkSpell = forceSpellCheck or pending ~= "health"
+    local active = View.PaintStrip(row, checkSpell)
+    -- Health events must not postpone a pending spell check.
+    if checkSpell then row.stripRetry = nil end
+    if pending == "start" and row.stripMode ~= "cast" then
+        -- A start can precede the spell data. Retry once on the recovery pass.
+        row.stripRetry = Runtime.lastRefresh + Runtime.elapsed + RECOVERY_INTERVAL
+    elseif not row.stripRetry and (active or not row.stripMode or row.stripEventsIncomplete) then
+        row.stripRetry = Runtime.lastRefresh + Runtime.elapsed + STRIP_RETRY_INTERVAL
     end
 end
 
@@ -57,7 +128,15 @@ local function updateEnemy(unit, reason)
     if reason == "added" then Model.Fill(Runtime.model) end
     if entry and entry.slot then
         local row = View.rows[entry.slot]
+        local changed = row.unit ~= unit
+        if changed and row.unit then View.ClearRow(row) end
         View.Paint(row, unit, warning, ok, tanking, raw, reason == "threat")
+        if changed then
+            row.stripEventsIncomplete = not registerStripEvents(row, unit)
+        end
+        if changed or (row.stripRetry and Runtime.lastRefresh >= row.stripRetry) then
+            refreshStrip(row, true)
+        end
     end
 end
 
@@ -97,7 +176,7 @@ local function drainQueuedPlates(retired)
         local unit = Runtime.pendingPlates[i]
         Runtime.pendingPlates[i] = nil
         Runtime.queued[unit] = nil
-        if unit ~= retired then updateEnemy(unit) end
+        if unit ~= retired and Runtime.exposed[unit] then updateEnemy(unit) end
     end
 end
 
@@ -106,8 +185,8 @@ local function changePlate(unit, added)
     local entry = Runtime.model.entries[unit]
     if entry and entry.slot then View.ClearRow(View.rows[entry.slot]) end
     Model.Remove(Runtime.model, unit)
-    Runtime.exposed[unit] = added or nil
-    if added then updateEnemy(unit, "added") end
+    Runtime.exposed[unit] = nil
+    if added and admitPlate(unit) then updateEnemy(unit, "added") end
     syncRows()
     updateMarkersAndFooter()
 end
@@ -137,8 +216,15 @@ local function queueUnitUpdate(event, unit)
 end
 
 local function refreshExposed(skipVisible)
-    for unit in pairs(Runtime.exposed) do
-        if not Runtime.queued[unit] and not (skipVisible and isVisible(unit)) then
+    for unit, state in pairs(Runtime.exposed) do
+        -- Check queued plates too, before draining their events. A late
+        -- confirmation frees the slot for syncRows in this same refresh.
+        if not skipVisible and state ~= true and state <= Runtime.lastRefresh then
+            state = not isTotem(unit)
+            Runtime.exposed[unit] = state or nil
+            if not state then Model.Remove(Runtime.model, unit) end
+        end
+        if state and not Runtime.queued[unit] and not (skipVisible and isVisible(unit)) then
             updateEnemy(unit)
         end
     end
@@ -153,6 +239,7 @@ end
 function Runtime.Refresh()
     if not isLive() then return end
     Runtime.pending = nil
+    Runtime.lastRefresh = Runtime.lastRefresh + Runtime.elapsed
     Runtime.elapsed = 0
     refreshExposed(false)
     finishRefresh(true)
@@ -181,6 +268,12 @@ local function updateLive(_, elapsed)
         Runtime.Refresh()
     elseif Runtime.pending then
         refreshPending()
+    end
+    if Runtime.stripsPending then
+        Runtime.stripsPending = nil
+        for _, row in ipairs(View.rows) do
+            if row.stripPending then refreshStrip(row) end
+        end
     end
 end
 
@@ -271,6 +364,7 @@ end
 
 function Runtime.Start()
     View.Create()
+    for _,row in ipairs(View.rows) do row:SetScript("OnEvent", onStripEvent) end
     Runtime.frame = CreateFrame("Frame")
     for _, event in ipairs({
         "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",

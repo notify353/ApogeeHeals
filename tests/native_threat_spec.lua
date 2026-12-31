@@ -8,6 +8,9 @@ local function declaration(source, name)
     return assert(source:match('Name = "'..name..'",(.-)\n%s*Arguments ='))
 end
 local unit=read("Blizzard_APIDocumentationGenerated/UnitDocumentation.lua")
+local creatureType=assert(unit:match('Name = "UnitCreatureType",(.-)\n%s*},\n%s*},'))
+assert(creatureType:find("SecretWhenUnitIdentityRestricted = true",1,true))
+assert(creatureType:find('Name = "name", Type = "cstring".-Name = "id", Type = "number"'))
 assert(declaration(unit,"UnitPowerMax"):find("SecretWhenUnitPowerMaxRestricted = true",1,true))
 assert(not declaration(unit,"UnitPowerType"):find("SecretReturns",1,true))
 for _,name in ipairs({"UnitDetailedThreatSituation","UnitThreatLeadSituation","UnitThreatPercentageOfLead","UnitIsUnit"}) do

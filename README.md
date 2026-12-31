@@ -163,10 +163,17 @@ the appearance in game; full live acceptance remains pending. Not released. Clas
 - Optional **Tank threat stack** tracks up to eight exposed enemy nameplates in
   stable rows. Selecting an enemy adds a gold marker outside its existing bar;
   selection never creates or moves a row. Additional enemies wait for a free slot.
+  Confirmed totems skip both the rows and the waiting list. If WoW withholds
+  the creature type, the HUD checks once more on a later refresh and keeps
+  the usual threat rules while the type is unknown.
 - The compact group is fixed horizontally at screen center, with the first row
-  centered vertically and subsequent rows below it. There are no names, levels,
-  health strips, headings or status words. Blue backgrounds identify confirmed
-  mana users; other rows use charcoal.
+  centered vertically and subsequent rows below it. Blue backgrounds identify
+  confirmed mana users. Other rows use charcoal.
+- A thin cyan line along the bottom right shows enemy health from the midpoint
+  to the right edge. During a timed spell the same line turns amber. Casts fill
+  right and channels drain toward the midpoint. Current health returns when
+  the spell ends or is interrupted. If timing is missing, health stays visible.
+  If neither value is available, the line disappears. No labels are added.
 - Threat fill begins at the center. The chosen display reference is 100%, with
   each half spanning 100 percentage points. Tanking uses percentage-of-lead and
   only extends right; zero or values below the reference stay centered. Otherwise,
@@ -179,8 +186,8 @@ the appearance in game; full live acceptance remains pending. Not released. Clas
   missing data versus a missing effect. Sunder counts are centered white text;
   native formatting leaves a single application unnumbered. Other class spell
   sets have not been implemented.
-- The owner confirmed the installed live layout and debuffs work. This does not
-  establish exact grouped threat-percentage semantics or every class/client case.
+- The owner confirmed the earlier layout and debuffs work. The health and cast
+  line still needs live combat verification.
 
 See [class support](docs/CLASS_SUPPORT.md) for the buff/cleanse matrix, yellow
 guidance, native weapon displays, limitations and live acceptance checks.

@@ -1,3 +1,38 @@
+## Tank threat health and spell progress - 2026-12-31
+
+The Forever 71619 / 16001 export covers UnitDocumentation.lua,
+SimpleFrameAPIDocumentation.lua and SimpleStatusBarAPIDocumentation.lua.
+RegisterUnitEvent scopes health and spell updates to occupied nameplates.
+Use the bound unit even when event arguments are restricted. Pass health
+and maximum health to native status bars without calculating a percentage.
+
+The target frame and threat rows share the same cast lookup. In both
+UnitCastingInfo and UnitChannelInfo, result 6 is the required NeverSecret
+isTradeskill boolean. Either boolean value confirms a spell even if its name
+is restricted and the optional castBarID is absent. Partial results can
+still identify a spell by a readable ID or nonempty name.
+
+UnitCastingDuration and UnitChannelDuration can return nothing. A missing
+or rejected duration leaves health visible. A start without a usable timer
+gets one retry on the first recovery pass at least 0.1 seconds later. Stop
+events recheck the current spell to handle overlapping casts. Active timers,
+failed displays and incomplete event subscriptions use the half-second
+recovery interval. Native combat delivery and visibility need confirmation.
+
+## Tank threat totem filter - 2026-12-31
+
+The central Forever 71619 / 16001 export verifies UnitCreatureType in
+UnitDocumentation.lua. Its second result is the numeric creature type.
+SecretPredicatesDocumentation.lua covers SecretWhenUnitIdentityRestricted.
+Check access before inspecting the ID. Only [Totem (11)](https://warcraft.wiki.gg/wiki/UnitCreatureType)
+excludes a nameplate. The localized name is unused.
+
+Check on discovery or addition. For an unavailable ID, keep normal threat
+tracking and retry once on the first full refresh at least 0.1 seconds later.
+Store only the public retry deadline or a settled flag for that nameplate.
+Removal, token reuse and HUD reset discard the decision. Confirm combat
+readability with a hostile totem in game.
+
 ## Active talent groups in Forever 71619 / 16001 - 2026-12-27
 
 The central live export check covers SpecializationInfoDocumentation.lua
@@ -1960,11 +1995,11 @@ The existing public-value guards still blank restricted names and use ? for
 unavailable levels. Dead/offline/out-of-range statuses retain precedence.
 Only FontString presentation changes; protected layout and actions stay unchanged.
 
-### Selected-target cast strip (70009)
+### Selected-target cast strip (updated for 71619)
 
 UnitCastingInfo return 10 and UnitChannelInfo return 11 are nullable, NeverSecret
-castBarIDs. Guarded IDs, or a readable nonempty name when the ID is absent,
-establish cast/channel presence. Restricted names and timestamps never enter
+castBarIDs. The shared lookup above also accepts the isTradeskill boolean
+or a readable nonempty name. Restricted names and timestamps never enter
 Lua comparisons or arithmetic. UnitCastingDuration/UnitChannelDuration feed
 SetTimerDuration directly, with Immediate interpolation and ElapsedTime for
 casts or RemainingTime for channels. SimpleStatusBarConstantsDocumentation.lua

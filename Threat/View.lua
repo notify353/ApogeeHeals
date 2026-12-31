@@ -3,6 +3,8 @@ local V, S = {}, A.Style
 A.ThreatView = V
 local MAX_ROWS = A.ThreatModel.MAX_ROWS
 local width, rowHeight, header = 56, 7.5, 0
+local hudScale = S.scale * 1.3
+local castColor = {1, 180/255, 70/255, 1}
 local warnings = {
     lead={"LEAD", 0.28,0.74,0.46}, weak={"WEAK LEAD", 0.90,0.74,0.22},
     noLead={"NO LEAD", 0.92,0.48,0.24}, noAggro={"NO AGGRO", 0.86,0.30,0.30},
@@ -30,7 +32,7 @@ end
 function V.Place()
     if InCombatLockdown() then return end
     local extent=width+28
-    V.root:SetScale(S.scale*1.3)
+    V.root:SetScale(hudScale)
     V.root:SetSize(extent, MAX_ROWS * rowHeight - 0.5)
     V.root:ClearAllPoints()
     V.root:SetPoint("TOPLEFT", UIParent, "CENTER", -extent/2, 3.5)
@@ -103,6 +105,52 @@ local function paintNative(lane, value, tanking)
         lane.mask:SetValue(100); lane.right:SetValue(100); lane.notice:SetText("?")
     end
 end
+-- Two native fills share one footprint. The timer never owns the health bar.
+local function createStrip(row, overlay)
+    local track = overlay:CreateTexture(nil,"OVERLAY")
+    track:SetPoint("BOTTOMRIGHT",overlay,"BOTTOMRIGHT",0,0)
+    track:SetSize(width/2,3/hudScale)
+    track:SetColorTexture(11/255,20/255,28/255,1)
+    track:SetAlpha(0)
+    row.stripTrack = track
+    row.health = bar(overlay,width/2,2/hudScale,"BOTTOMRIGHT",0,0)
+    row.cast = bar(overlay,width/2,2/hudScale,"BOTTOMRIGHT",0,0)
+    row.health:SetStatusBarColor(163/255,230/255,244/255,1)
+    row.cast:SetStatusBarColor(unpack(castColor))
+    row.health:SetAlpha(0)
+    row.cast:SetAlpha(0)
+end
+
+local function showStrip(row, mode)
+    if row.stripMode == mode then return end
+    row.stripMode = mode
+    row.stripTrack:SetAlpha(mode and 1 or 0)
+    row.health:SetAlpha(mode == "health" and 1 or 0)
+    row.cast:SetAlpha(mode == "cast" and 1 or 0)
+end
+
+-- Keep restricted values in native sinks. No percentage math or color curve.
+local function writeHealth(bar, unit)
+    local maximum, current = UnitHealthMax(unit), UnitHealth(unit)
+    if A.Access.Readable(maximum) and (type(maximum) ~= "number" or maximum <= 0) then return false end
+    if A.Access.Readable(current) and type(current) ~= "number" then return false end
+    bar:SetMinMaxValues(0,maximum)
+    bar:SetValue(current)
+    return true
+end
+
+function V.PaintStrip(row, checkSpell)
+    local timed, active
+    if checkSpell then timed, active = A.UnitAPI.PaintCast(row.cast, row.unit, castColor) end
+    if timed then
+        showStrip(row, "cast")
+    else
+        local ok, painted = pcall(writeHealth, row.health, row.unit)
+        showStrip(row, ok and painted and "health" or nil)
+    end
+    return active
+end
+
 local function createRow(parent, index)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(width,7); row:SetPoint("TOPLEFT",V.root,"TOPLEFT",0,-header-(index-1)*rowHeight)
@@ -120,6 +168,7 @@ local function createRow(parent, index)
     if finite(level) then overlay:SetFrameLevel(level+5) end
     row.reference = overlay:CreateTexture(nil,"OVERLAY"); row.reference:SetSize(0.5,7)
     row.reference:SetPoint("TOPLEFT",row,"TOPLEFT",width/2,0); row.reference:SetColorTexture(0.83,0.87,0.85,0.25)
+    createStrip(row, overlay)
     row.notice = S.Text(overlay,5); row.notice:SetPoint("TOPRIGHT",-2,0); row.notice:SetSize(21,7)
     row.notice:SetJustifyH("RIGHT"); row.notice:Hide()
     -- A chrome-gray base remains visible when the native target highlight is off.
@@ -217,6 +266,11 @@ function V.PrepareDebuffs()
 end
 function V.ClearRow(row)
     if row.cleared and not row.debuffUnit then return end
+    if row.unit then row:UnregisterAllEvents() end
+    row.stripPending, row.stripRetry, row.stripEventsIncomplete = nil, nil, nil
+    -- The next binding paints before showing. Cleanup must work even when
+    -- the previous unit's native bar rejected a write.
+    showStrip(row, nil)
     for _,container in ipairs(row.debuffContainers or {}) do container:SetEnabled(false) end
     row.debuffUnit = nil
     row.eraIcons = nil
@@ -377,47 +431,73 @@ function V.Paint(row, unit, warning, ok, tanking, rawPercentage, threatOnly)
     V.PaintWarning(row, warning, unavailable)
 end
 local demoRows = {
-    {"War Tank", "lead", 182, false},
-    {"Dark Adept", "lead", 160, true},
-    {"Bloodfang Scout", "weak", 112, false},
-    {"Shadow Mystic", "noLead", 95, true},
-    {"Training Hound", "noAggro", 70, false},
-    {"Unknown reading", "unknown", nil, false},
-    {"Solo comparison", "lead", nil, false, "-"},
-    {"Selected enemy", "lead", 145, true},
+    {health=86, warning="lead", threat=182},
+    {health=82, mana=true}, -- Animated threat and cast.
+    {health=68, warning="weak", threat=112},
+    {health=92, warning="noLead", threat=100, mana=true},
+    {health=34, warning="noAggro", threat=70},
+    {health=47, warning="unknown"},
+    {health=21, warning="lead", notice="-"},
+    {health=77, warning="lead", threat=145, mana=true, selected=true},
 }
-function V.PaintDemo(time)
-    local phase = (time%24)/12
-    local depth = phase <= 1 and phase or 2-phase
-    depth = depth*depth*(3-2*depth)
-    for i,sample in ipairs(demoRows) do
+local demoLabels = {"S", "T", "D"}
+
+local function prepareDemo()
+    for i, sample in ipairs(demoRows) do
         local row = V.rows[i]
-        V.ClearRow(row); row.cleared = false; row:SetAlpha(1)
-        local warning, percentage = sample[2],sample[3]
-        if i == 2 then
-            percentage = 180-110*depth
-            if percentage < 85 then warning = "noAggro"
-            elseif percentage < 100 then warning = "noLead"
-            elseif percentage < 125 then warning = "weak" end
+        V.ClearRow(row)
+        row.cleared = false
+        row:SetAlpha(1)
+        row.health:SetMinMaxValues(0, 100)
+        row.cast:SetMinMaxValues(0, 100)
+        row.cast:SetValue(0)
+        if sample.warning then
+            V.PaintWarning(row, sample.warning, sample.notice)
+            V.PaintCentered(row, sample.threat)
         end
-        V.PaintWarning(row,warning)
-        if percentage and warning ~= "noAggro" then percentage = math.max(100,percentage) end
-        if not V.PaintCentered(row,percentage) then row.notice:SetText(sample[5] or "?") end
-        if sample[4] then V.PaintManaBackground(row,true) end
-        row.selection:SetAlpha(i == 8 and 1 or 0)
-        row.demoCount:SetText(i<=5 and tostring(i) or ""); row.demoCount:Show()
-        for j,label in ipairs(row.debuffs) do
-            local prefix=({"S","T","D"})[j]
-            local active=(j==1 and i<=5) or (i+j)%3~=0
-            label:Hide()
-            row.demoIcons[j]:SetAlpha(1)
-            row.demoIcons[j]:SetShown(i~=6 and active)
-            row.demoFrames[j]:SetShown(i~=6 and active)
-            label:SetText(prefix..(i==6 and "?" or (active and j==1 and tostring(i%5+1) or "")))
-            if i==6 then label:SetTextColor(0.65,0.70,0.78,1)
-            elseif active then label:SetTextColor(0.28,0.85,0.46,1)
-            else label:SetTextColor(0.42,0.45,0.50,1) end
+        if sample.mana then V.PaintManaBackground(row, true) end
+        row.selection:SetAlpha(sample.selected and 1 or 0)
+        row.demoCount:SetText(i <= 5 and tostring(i) or "")
+        row.demoCount:Show()
+        for j, label in ipairs(row.debuffs) do
+            local active = i ~= 6 and ((j == 1 and i <= 5) or (i+j)%3 ~= 0)
+            row.demoIcons[j]:SetShown(active)
+            row.demoFrames[j]:SetShown(active)
+            label:SetText(demoLabels[j])
         end
     end
     V.footer:SetText("DEMO")
+end
+
+local function animateDemoThreat(row, time)
+    local phase = (time % 24) / 12
+    local depth = phase <= 1 and phase or 2 - phase
+    depth = depth * depth * (3 - 2 * depth)
+    local percentage = 180 - 110 * depth
+    local warning = "lead"
+    if percentage < 85 then warning = "noAggro"
+    elseif percentage < 100 then warning = "noLead"
+    elseif percentage < 125 then warning = "weak" end
+    V.PaintWarning(row, warning)
+    if warning ~= "noAggro" then percentage = math.max(100, percentage) end
+    V.PaintCentered(row, percentage)
+end
+
+function V.PaintDemo(time)
+    if time == 0 then prepareDemo() end
+    animateDemoThreat(V.rows[2], time)
+    local t = time % 12
+    for i, sample in ipairs(demoRows) do
+        local row = V.rows[i]
+        if i == 2 and t >= 1 and t < 4 then
+            row.cast:SetValue((t-1)*100/3)
+            showStrip(row, "cast")
+        elseif i == 4 and t >= 2 and t < 6 then
+            row.cast:SetValue((6-t)*25)
+            showStrip(row, "cast")
+        else
+            row.health:SetValue(sample.health * (1-t/20))
+            showStrip(row, "health")
+        end
+    end
 end
