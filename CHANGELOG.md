@@ -1,5 +1,7 @@
 ## Unreleased - 2026-12-31
 
+- Separate threat event handling, row assignment and display updates for easier maintenance.
+
 - Keep newly engaged enemies in order when all eight rows are occupied and fill vacancies during the same update.
 
 - Reduce threat work during pulls and combat while updating every visible enemy on threat events. Preserve stable slots, fresh debuffs and periodic recovery.
