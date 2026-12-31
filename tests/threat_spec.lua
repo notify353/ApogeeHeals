@@ -343,7 +343,7 @@ local function replay(n)
     assert(writes<=80 and m.pairReads<=80+80+8)
     report("busy")
     for i=1,n do m.Event("NAME_PLATE_UNIT_REMOVED","nameplate"..i) end
-    assert(next(r.model.entries)==nil and not v.rows[1].unit)
+    assert(next(r.model.entries)==nil and r.model.count==0 and not v.rows[1].unit)
     report("remove")
 end
 for _,n in ipairs({8,20,40}) do replay(n) end

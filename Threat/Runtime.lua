@@ -56,8 +56,7 @@ local function settle(checkTarget, incoming, warning, ok, tanking, raw)
     -- All rows belong to stable nameplate lifetimes. Selection only paints
     -- an outline; it never creates a target placeholder or promotes a row.
     local comparisonsOK = true
-    local count, visible = 0, 0
-    for _ in pairs(R.model.entries) do count = count + 1 end
+    local visible = 0
     for i = 1, 8 do
         local unit, row = R.model.slots[i], V.rows[i]
         if unit then
@@ -70,7 +69,7 @@ local function settle(checkTarget, incoming, warning, ok, tanking, raw)
             if not row.matchOK then comparisonsOK = false end
         end
     end
-    local extra = count-visible
+    local extra = R.model.count-visible
     local text = ""
     if not comparisonsOK then text = "Target match unknown"
     elseif visible == 0 then

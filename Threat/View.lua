@@ -13,15 +13,16 @@ local function finite(value)
 end
 -- Secret booleans go directly through native conversion to a native alpha sink.
 -- The returned alpha and frame visibility are never read back.
+local function setBooleanAlpha(region, value, yes, no)
+    if A.Access.Readable(value) then
+        if type(value) ~= "boolean" then error("unknown comparison") end
+        region:SetAlpha(value and yes or no)
+    else
+        region:SetAlpha(C_CurveUtil.EvaluateColorValueFromBoolean(value, yes, no))
+    end
+end
 function V.BooleanAlpha(region, value, yes, no)
-    local ok = pcall(function()
-        if A.Access.Readable(value) then
-            if type(value) ~= "boolean" then error("unknown comparison") end
-            region:SetAlpha(value and yes or no)
-        else
-            region:SetAlpha(C_CurveUtil.EvaluateColorValueFromBoolean(value, yes, no))
-        end
-    end)
+    local ok = pcall(setBooleanAlpha, region, value, yes, no)
     if not ok then region:SetAlpha(0) end
     return ok
 end
@@ -80,6 +81,10 @@ local function clearNative(row)
         lane:SetAlpha(0); lane.mask:SetValue(100); lane.right:SetValue(100); lane.notice:SetText("")
     end
 end
+local function writeLane(lane, value, tanking)
+    if tanking then lane.mask:SetValue(100) else lane.mask:SetValue(value) end
+    lane.right:SetValue(value)
+end
 local function paintNative(lane, value, tanking)
     lane.notice:SetText("")
     if A.Access.Readable(value) then
@@ -92,10 +97,7 @@ local function paintNative(lane, value, tanking)
     end
     -- A tank lead value is not a deficit measurement. In particular, an
     -- opaque zero must stay neutral. Only the non-tanking lane exposes left.
-    local ok = pcall(function()
-        if tanking then lane.mask:SetValue(100) else lane.mask:SetValue(value) end
-        lane.right:SetValue(value)
-    end)
+    local ok = pcall(writeLane, lane, value, tanking)
     if not ok then
         lane.mask:SetValue(100); lane.right:SetValue(100); lane.notice:SetText("?")
     end
@@ -312,6 +314,11 @@ function V.PaintManaBackground(row, mana, native)
     end
     row.manaNative = native == true
 end
+local function writeMana(row, maximum)
+    row.mana:SetValue(maximum)
+    row.nativeTank.mana:SetValue(maximum)
+    row.nativeRaw.mana:SetValue(maximum)
+end
 function V.PaintIdentity(row, unit)
     local kind = A.Access.Read(UnitPowerType,unit)
     if kind == 0 then
@@ -324,11 +331,7 @@ function V.PaintIdentity(row, unit)
         -- Restricted maximum goes straight to native bars, including masks
         -- anchored to the native threat fill. No Lua numeric inspection.
         V.PaintManaBackground(row,false,true)
-        local painted = pcall(function()
-            row.mana:SetValue(maximum)
-            row.nativeTank.mana:SetValue(maximum)
-            row.nativeRaw.mana:SetValue(maximum)
-        end)
+        local painted = pcall(writeMana, row, maximum)
         if not painted then V.PaintManaBackground(row,false) end
     else V.PaintManaBackground(row,false) end
 end

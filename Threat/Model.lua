@@ -40,11 +40,12 @@ function M.Sample(unit)
     return presence, M.Classify(lead, tanking, status), ok, tanking, raw
 end
 function M.New()
-    return {entries={}, slots={}, sequence=0}
+    return {entries={}, slots={}, sequence=0, count=0}
 end
 function M.Remove(model, unit)
     if not model.entries[unit] then return end
     model.entries[unit] = nil
+    model.count = model.count - 1
     model.dirty = true
     for i = 1, 8 do if model.slots[i] == unit then model.slots[i] = nil end end
 end
@@ -54,6 +55,7 @@ function M.Observe(model, unit, presence, warning)
     if presence == "unengaged" and not entry then return end
     if not entry then
         model.sequence = model.sequence + 1
+        model.count = model.count + 1
         entry = {order=model.sequence}; model.entries[unit] = entry
         model.dirty = true
     end
@@ -61,18 +63,17 @@ function M.Observe(model, unit, presence, warning)
 end
 function M.Fill(model)
     if not model.dirty then return end
-    local waiting, occupied = {}, {}
-    for i = 1, 8 do if model.slots[i] then occupied[model.slots[i]] = true end end
-    for unit, entry in pairs(model.entries) do
-        if not occupied[unit] then waiting[#waiting+1] = {unit=unit, order=entry.order} end
-    end
-    -- Sort acquisition sequence only; threat and selection never reorder rows.
-    table.sort(waiting, function(a, b) return a.order < b.order end)
-    local at = 1
-    for i = 1, 8 do
-        if not model.slots[i] and waiting[at] then
-            local unit = waiting[at].unit
-            model.slots[i] = unit; model.entries[unit].slot = i; at = at + 1
+    -- At most eight vacancies. A full stack never needs a queue or a sort.
+    for i=1,8 do
+        if not model.slots[i] then
+            local oldest, candidate
+            for unit, entry in pairs(model.entries) do
+                if not entry.slot and (not oldest or entry.order < oldest.order) then
+                    oldest, candidate = entry, unit
+                end
+            end
+            if not oldest then break end
+            model.slots[i], oldest.slot = candidate, i
         end
     end
     model.dirty = nil
