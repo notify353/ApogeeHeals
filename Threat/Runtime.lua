@@ -76,17 +76,27 @@ local function settle(incoming, warning, ok, tanking, raw)
         V.footer:SetText(InCombatLockdown() and "No tracked enemies - show nameplates" or "Idle - no tracked enemies")
     end
 end
+local function sample(unit)
+    local presence, warning, ok, tanking, raw = M.Sample(unit)
+    -- An API failure does not establish safety or absence. Keep an unknown
+    -- row for exposed hostile mobs when their participation is restricted.
+    M.Observe(R.model, unit, presence, warning)
+    local entry = R.model.entries[unit]
+    if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw) end
+end
 function R.Refresh()
     if R.demo or R.suspended or A.db.threatEnabled ~= true then return end
     R.pending = nil; R.elapsed = 0
-    for unit in pairs(R.exposed) do
-        local presence, warning, ok, tanking, raw = M.Sample(unit)
-        -- An API failure does not establish safety or absence. Keep an unknown
-        -- row for exposed hostile mobs when their participation is restricted.
-        M.Observe(R.model, unit, presence, warning)
-        local entry = R.model.entries[unit]
-        if entry and entry.slot then V.Paint(V.rows[entry.slot],unit,warning,ok,tanking,raw) end
+    for unit in pairs(R.exposed) do sample(unit) end
+    settle()
+end
+local function refreshPending()
+    -- Vacancies need discovery, even for broad player/target events.
+    for i=1,8 do
+        if not R.model.slots[i] then R.Refresh(); return end
     end
+    R.pending = nil
+    for i=1,8 do sample(R.model.slots[i]) end
     settle()
 end
 function R.ApplyEnabled()
@@ -104,7 +114,9 @@ function R.ApplyEnabled()
     V.root:SetShown(enabled)
     R.frame:SetScript("OnUpdate", enabled and function(_, elapsed)
         R.elapsed = R.elapsed + elapsed
-        if R.pending or R.elapsed >= 0.1 then R.Refresh() end
+        -- Partial paints never postpone recovery. A due poll absorbs pending work.
+        if R.elapsed >= 0.1 then R.Refresh()
+        elseif R.pending then refreshPending() end
     end or nil)
     if enabled then V.PrepareDebuffs(); R.Discover(); R.Refresh() end
 end

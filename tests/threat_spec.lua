@@ -339,6 +339,7 @@ local function replay(n)
         m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1")
         r.frame.scripts.OnUpdate(r.frame,1/60)
     end
+    assert(paints==480 and m.threatReads<=480+(n-8)*10)
     report("busy")
     for i=1,n do m.Event("NAME_PLATE_UNIT_REMOVED","nameplate"..i) end
     assert(next(r.model.entries)==nil and not v.rows[1].unit)
@@ -357,3 +358,18 @@ assert(v.rows[3].unit=="nameplate12" and not r.model.entries.nameplate11)
 m.Target("nameplate1")
 m.Mob(1,false,0,3)
 assert(v.rows[1].selection.alpha==0 and v.rows[1].warning=="noAggro")
+
+m,a,r,v=setup()
+for i=1,10 do m.Mob(i,true,3,0) end
+m.units.nameplate2.tanking=false
+m.units.nameplate9.dead=true
+for i=1,5 do
+    m.Event("UNIT_THREAT_LIST_UPDATE","nameplate1")
+    r.frame.scripts.OnUpdate(r.frame,0.021)
+    assert(v.rows[2].notice.text=="LOST")
+    assert((r.model.entries.nameplate9~=nil)==(i<5))
+end
+assert(v.footer.text=="+1 more")
+m.Event("UNIT_THREAT_SITUATION_UPDATE","player")
+m.Event("PLAYER_LEAVING_WORLD")
+assert(not r.pending and not r.frame.scripts.OnUpdate)
