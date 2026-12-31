@@ -1,4 +1,6 @@
-## Unreleased - 2026-12-27
+## Unreleased - 2026-12-31
+
+- Reduce threat work during pulls and combat while updating every visible enemy on threat events. Preserve stable slots, fresh debuffs and periodic recovery.
 
 - Wait for delayed talent data at login and during switches. Discard interrupted window drags and preserve unrecognized dual-spec saves.
 - Heals now saves click bindings, party and editor positions, threat visibility and buff preferences separately for each Forever spec.

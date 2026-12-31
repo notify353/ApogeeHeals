@@ -323,7 +323,7 @@ local function replay(n)
     local function report(tag)
         print("threat replay",n,tag,m.threatReads,m.leadReads,paints,writes)
         assert(m.threatReads==m.leadReads)
-        m.threatReads,m.leadReads,paints,writes=0,0,0,0
+        m.threatReads,m.leadReads,m.pairReads,paints,writes=0,0,0,0,0
     end
     for i=1,n do m.Mob(i,true,3,0) end
     assert(m.threatReads==n and paints==8)
@@ -340,7 +340,7 @@ local function replay(n)
         r.frame.scripts.OnUpdate(r.frame,1/60)
     end
     assert(paints==480 and m.threatReads<=480+(n-8)*10)
-    assert(writes<=80 and m.pairReads<=80+80+8)
+    assert(writes<=80 and m.pairReads<=80)
     report("busy")
     for i=1,n do m.Event("NAME_PLATE_UNIT_REMOVED","nameplate"..i) end
     assert(next(r.model.entries)==nil and r.model.count==0 and not v.rows[1].unit)
@@ -390,3 +390,12 @@ r.frame.scripts.OnUpdate(r.frame,0.01)
 assert(v.footer.text=="Target match unknown" and v.rows[3].selection.alpha==0)
 m.matchError=nil; r.Refresh()
 assert(v.rows[4].selection.alpha==1 and v.footer.text=="")
+
+-- Rebinding during the same frame must not inherit the previous occupant's
+-- marker, power background or pending warning.
+m.units.nameplate4.maxPower=500
+m.Event("UNIT_MAXPOWER","nameplate4")
+m.Mob(4,false,0,3)
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[4].selection.alpha==0 and v.rows[4].background.color[4]==0)
+assert(v.rows[4].notice.text=="LOST")
