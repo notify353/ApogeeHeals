@@ -253,9 +253,17 @@ do
     local register=first.RegisterUnitEvent
     first.RegisterUnitEvent=function(self,event,token)
         if event=="UNIT_SPELLCAST_START" then return false end
+        if event=="UNIT_SPELLCAST_FAILED_QUIET" then error("unsupported") end
         return register(self,event,token)
     end
     m.Mob(9,true,3,0,7)
+    assert(first.events.UNIT_SPELLCAST_CHANNEL_START=="nameplate9")
+    m.units.nameplate9.channeling,m.units.nameplate9.duration=true,m.Secret()
+    m.Event("UNIT_SPELLCAST_CHANNEL_START","nameplate9"); tick()
+    assert(first.cast.alpha==1 and first.cast.direction==Enum.StatusBarTimerDirection.RemainingTime)
+    m.units.nameplate9.channeling=false
+    m.Event("UNIT_SPELLCAST_CHANNEL_STOP","nameplate9"); tick()
+    assert(first.health.alpha==1)
     m.units.nameplate9.casting,m.units.nameplate9.duration=true,m.Secret()
     for i=1,7 do m.Event("UNIT_HEALTH","nameplate9"); tick(0.1) end
     assert(first.cast.alpha==1 and first.health.alpha==0)
@@ -265,6 +273,52 @@ do
         assert(slot.health.alpha==0 and slot.cast.alpha==0 and not next(slot.events))
     end
     print("PASS threat strip: per-unit bursts, independent spells, fresh health, fallback, promotion and reuse")
+end
+
+-- A spell start may precede its first usable lookup. Only that row needs a second look.
+do
+    local m,_,r,v=setup()
+    local function tick(seconds) r.frame.scripts.OnUpdate(r.frame,seconds or 0.001) end
+    local reads,casting,channeling=0,false,false
+    local duration=m.Secret()
+    UnitCastingInfo=function()
+        reads=reads+1
+        if casting then return m.Secret(),nil,nil,nil,nil,false end -- No optional cast-bar ID.
+    end
+    UnitChannelInfo=function()
+        if channeling then return m.Secret(),nil,nil,nil,nil,false end
+    end
+    UnitCastingDuration=function() return duration end
+    UnitChannelDuration=UnitCastingDuration
+    local u=m.Mob(1,true,3,0,7)
+    local row=v.rows[1]
+    m.Event("UNIT_SPELLCAST_START",u)
+    m.Event("UNIT_SPELLCAST_STOP",u,"old cast")
+    tick()
+    assert(row.health.alpha==1)
+    casting=true
+    m.Event("UNIT_HEALTH",u); tick(0.11)
+    assert(row.cast.alpha==1 and row.cast.direction==Enum.StatusBarTimerDirection.ElapsedTime)
+    casting=false
+    m.Event("UNIT_SPELLCAST_CHANNEL_START",u); tick()
+    assert(row.health.alpha==1)
+    channeling=true
+    tick(0.11)
+    assert(row.cast.alpha==1 and row.cast.direction==Enum.StatusBarTimerDirection.RemainingTime)
+
+    channeling=false
+    m.Event("UNIT_SPELLCAST_START",u); tick()
+    local before=reads
+    for i=1,12 do tick(0.11) end
+    assert(reads==before+1 and row.health.alpha==1)
+
+    -- Releasing a broken display must still free the row and its unit events.
+    row.health.SetValue=function() error("health sink unavailable") end
+    m.Event("UNIT_HEALTH",u); tick()
+    assert(row.health.alpha==0 and row.cast.alpha==0)
+    m.Event("NAME_PLATE_UNIT_REMOVED",u)
+    assert(not row.unit and not next(row.events) and not row.stripRetry)
+    print("PASS threat strip: late start, optional cast IDs, bounded recovery and failed health display cleanup")
 end
 
 m,a,r,v=setup()

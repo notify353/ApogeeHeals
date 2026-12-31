@@ -75,10 +75,16 @@ function U.PaintClassColor(label, classToken)
     end)
 end
 local function activeCast(idIndex, ok, ...)
-    if not ok then return false end
-    -- Check the public cast-bar ID without allocating a table of spell data.
-    local id, name = select(idIndex, ...), ...
-    return (A.Access.Readable(id) and id ~= nil)
+    if not ok or select("#", ...) == 0 then return false end
+    -- Both info APIs return a public isTradeskill boolean, even when the
+    -- name is restricted and castBarID is absent. False is a valid result.
+    local isTradeskill = select(6, ...)
+    if A.Access.Readable(isTradeskill) and type(isTradeskill) == "boolean" then return true end
+
+    -- Keep supporting partial results with a public ID or name.
+    local castBarID = select(idIndex, ...)
+    local name = ...
+    return (A.Access.Readable(castBarID) and castBarID ~= nil)
         or (A.Access.Readable(name) and type(name) == "string" and name ~= "")
 end
 local function hasCast(info, unit, idIndex)
@@ -92,6 +98,8 @@ local function setCastTimer(bar, duration, unit, interpolation, direction, color
     bar:SetStatusBarColor(unpack(color))
     return true
 end
+-- The first result controls visibility. The second requests a timer recheck
+-- for an active spell, including one whose duration is not ready yet.
 function U.PaintCast(bar, unit, color)
     local directions = Enum and Enum.StatusBarTimerDirection
     local interpolation = Enum and Enum.StatusBarInterpolation
@@ -106,7 +114,6 @@ function U.PaintCast(bar, unit, color)
     -- Pass the duration directly to the native timer sink; never read timestamps
     -- or do arithmetic/comparisons on restricted cast data.
     local ok, painted = pcall(setCastTimer, bar, duration, unit, interpolation.Immediate, direction, color or targetCastColor)
-    -- A confirmed spell may briefly lack a usable duration at startup.
     return ok and painted, true
 end
 function U.PaintClassStrip(strip, classToken)

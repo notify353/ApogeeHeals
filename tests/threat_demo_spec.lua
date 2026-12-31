@@ -23,6 +23,8 @@ m.Event("PLAYER_TARGET_CHANGED"); m.Event("NAME_PLATE_UNIT_ADDED","nameplate1")
 assert(reads==0 and next(r.model.entries)==nil)
 local caster,channeler=v.rows[2],v.rows[4]
 assert(caster.health.alpha==1 and caster.cast.alpha==0)
+local clears,clearRow=0,v.ClearRow
+v.ClearRow=function(row) clears=clears+1; clearRow(row) end
 r.frame.scripts.OnUpdate(r.frame,3)
 assert(caster.cast.alpha==1 and caster.health.alpha==0 and channeler.cast.alpha==1 and channeler.health.alpha==0)
 local forward,backward=caster.cast.value,channeler.cast.value
@@ -33,6 +35,8 @@ assert(caster.left.value==30 and caster.right.value==0 and caster.notice.text=="
 assert(caster.health.alpha==1 and caster.cast.alpha==0 and channeler.health.alpha==1 and channeler.cast.alpha==0)
 r.frame.scripts.OnUpdate(r.frame,12)
 assert(caster.right.value==80 and caster.left.value==0 and caster.notice.text=="" and reads==0)
+assert(clears==0, "Animation should update the demo in place")
+v.ClearRow=clearRow
 r.SetDemo(false)
 assert(not v.root.shown and not r.frame.scripts.OnUpdate and a.db.threatEnabled==nil)
 r.SetDemo(true); m.combat=true; m.Event("PLAYER_REGEN_DISABLED")

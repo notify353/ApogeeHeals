@@ -82,10 +82,13 @@ local stripEvents = {
     "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP",
 }
 local function registerStripEvents(row, unit)
-    for _,event in ipairs(stripEvents) do
-        if row:RegisterUnitEvent(event, unit) == false then return false end
+    local complete = true
+    for _, event in ipairs(stripEvents) do
+        -- One unavailable event must not prevent later subscriptions.
+        local ok, registered = pcall(row.RegisterUnitEvent, row, event, unit)
+        if not ok or registered == false then complete = false end
     end
-    return true
+    return complete
 end
 
 local function onStripEvent(row, event)
@@ -93,19 +96,26 @@ local function onStripEvent(row, event)
     if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
         if row.stripMode == "cast" or row.stripPending then return end
         row.stripPending = "health"
-    else
+    elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+        row.stripPending = "start"
+    elseif row.stripPending ~= "start" then
+        -- An older stop can arrive in the same frame as a new start.
         row.stripPending = "spell"
     end
     Runtime.stripsPending = true
 end
 
-local function refreshStrip(row, checkSpell)
+local function refreshStrip(row, forceSpellCheck)
+    local pending = row.stripPending
     row.stripPending = nil
+    local checkSpell = forceSpellCheck or pending ~= "health"
     local active = View.PaintStrip(row, checkSpell)
-    -- Only a spell check consumes a retry. Hits must not postpone recovery
-    -- of late timers, missed stops or incomplete event subscriptions.
+    -- Health events must not postpone a pending spell check.
     if checkSpell then row.stripRetry = nil end
-    if not row.stripRetry and (active or not row.stripMode or row.stripUnbound) then
+    if pending == "start" and row.stripMode ~= "cast" then
+        -- A start can precede the spell data. Retry once on the recovery pass.
+        row.stripRetry = Runtime.lastRefresh + Runtime.elapsed + RECOVERY_INTERVAL
+    elseif not row.stripRetry and (active or not row.stripMode or row.stripEventsIncomplete) then
         row.stripRetry = Runtime.lastRefresh + Runtime.elapsed + STRIP_RETRY_INTERVAL
     end
 end
@@ -122,10 +132,9 @@ local function updateEnemy(unit, reason)
         if changed and row.unit then View.ClearRow(row) end
         View.Paint(row, unit, warning, ok, tanking, raw, reason == "threat")
         if changed then
-            local ok, registered = pcall(registerStripEvents, row, unit)
-            row.stripUnbound = not (ok and registered)
-            refreshStrip(row, true)
-        elseif row.stripRetry and Runtime.lastRefresh >= row.stripRetry then
+            row.stripEventsIncomplete = not registerStripEvents(row, unit)
+        end
+        if changed or (row.stripRetry and Runtime.lastRefresh >= row.stripRetry) then
             refreshStrip(row, true)
         end
     end
@@ -262,8 +271,8 @@ local function updateLive(_, elapsed)
     end
     if Runtime.stripsPending then
         Runtime.stripsPending = nil
-        for _,row in ipairs(View.rows) do
-            if row.stripPending then refreshStrip(row, row.stripPending == "spell") end
+        for _, row in ipairs(View.rows) do
+            if row.stripPending then refreshStrip(row) end
         end
     end
 end

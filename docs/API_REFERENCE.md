@@ -6,12 +6,18 @@ RegisterUnitEvent scopes health and spell updates to occupied nameplates.
 Use the bound unit even when event arguments are restricted. Pass health
 and maximum health to native status bars without calculating a percentage.
 
-Use the target frame's cast lookup and native timer. UnitCastingDuration
-and UnitChannelDuration can return nothing. A missing or rejected duration
-leaves health visible. Recheck the current spell on stop events to handle
-overlapping casts. The existing recovery pass checks active timers and failed
-displays after half a second. Native combat delivery and visibility still
-need confirmation.
+The target frame and threat rows share the same cast lookup. In both
+UnitCastingInfo and UnitChannelInfo, result 6 is the required NeverSecret
+isTradeskill boolean. Either boolean value confirms a spell even if its name
+is restricted and the optional castBarID is absent. Partial results can
+still identify a spell by a readable ID or nonempty name.
+
+UnitCastingDuration and UnitChannelDuration can return nothing. A missing
+or rejected duration leaves health visible. A start without a usable timer
+gets one retry on the first recovery pass at least 0.1 seconds later. Stop
+events recheck the current spell to handle overlapping casts. Active timers,
+failed displays and incomplete event subscriptions use the half-second
+recovery interval. Native combat delivery and visibility need confirmation.
 
 ## Tank threat totem filter - 2026-12-31
 
@@ -1989,11 +1995,11 @@ The existing public-value guards still blank restricted names and use ? for
 unavailable levels. Dead/offline/out-of-range statuses retain precedence.
 Only FontString presentation changes; protected layout and actions stay unchanged.
 
-### Selected-target cast strip (70009)
+### Selected-target cast strip (updated for 71619)
 
 UnitCastingInfo return 10 and UnitChannelInfo return 11 are nullable, NeverSecret
-castBarIDs. Guarded IDs, or a readable nonempty name when the ID is absent,
-establish cast/channel presence. Restricted names and timestamps never enter
+castBarIDs. The shared lookup above also accepts the isTradeskill boolean
+or a readable nonempty name. Restricted names and timestamps never enter
 Lua comparisons or arithmetic. UnitCastingDuration/UnitChannelDuration feed
 SetTimerDuration directly, with Immediate interpolation and ElapsedTime for
 casts or RemainingTime for channels. SimpleStatusBarConstantsDocumentation.lua
