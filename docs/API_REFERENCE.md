@@ -1,3 +1,17 @@
+## Tank threat totem filter - 2026-12-31
+
+The central Forever 71619 / 16001 export verifies UnitCreatureType in
+UnitDocumentation.lua. Its second result is the numeric creature type.
+SecretPredicatesDocumentation.lua covers SecretWhenUnitIdentityRestricted.
+Check access before inspecting the ID. Only [Totem (11)](https://warcraft.wiki.gg/wiki/UnitCreatureType)
+excludes a nameplate. The localized name is unused.
+
+Check on discovery or addition. For an unavailable ID, keep normal threat
+tracking and retry once on the first full refresh at least 0.1 seconds later.
+Store only the public retry deadline or a settled flag for that nameplate.
+Removal, token reuse and HUD reset discard the decision. Confirm combat
+readability with a hostile totem in game.
+
 ## Active talent groups in Forever 71619 / 16001 - 2026-12-27
 
 The central live export check covers SpecializationInfoDocumentation.lua

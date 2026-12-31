@@ -163,6 +163,9 @@ the appearance in game; full live acceptance remains pending. Not released. Clas
 - Optional **Tank threat stack** tracks up to eight exposed enemy nameplates in
   stable rows. Selecting an enemy adds a gold marker outside its existing bar;
   selection never creates or moves a row. Additional enemies wait for a free slot.
+  Confirmed totems skip both the rows and the waiting list. If WoW withholds
+  the creature type, the HUD checks once more on a later refresh and keeps
+  the usual threat rules while the type is unknown.
 - The compact group is fixed horizontally at screen center, with the first row
   centered vertically and subsequent rows below it. There are no names, levels,
   health strips, headings or status words. Blue backgrounds identify confirmed

@@ -4,6 +4,7 @@ A.Threat = Runtime
 
 local RECOVERY_INTERVAL = 0.1
 local DEMO_INTERVAL = 0.05
+local TOTEM_TYPE_ID = 11
 
 local function isNameplate(unit)
     return A.Access.Readable(unit) and type(unit) == "string" and unit:match("^nameplate%d+$") ~= nil
@@ -16,6 +17,7 @@ end
 function Runtime.Reset()
     Runtime.model = Model.New()
     Runtime.exposed = {}
+    Runtime.lastRefresh = 0
     Runtime.elapsed = 0
     Runtime.pending = nil
     -- The list preserves event order. The set collapses repeated events.
@@ -40,12 +42,32 @@ local function readPlateUnit(plate)
     return plate:GetUnit()
 end
 
+-- Only a readable numeric type can exclude a plate. The first result is
+-- localized, and either result can be restricted in combat.
+local function isTotem(unit)
+    if type(UnitCreatureType) ~= "function" then return end
+    local ok, _, id = pcall(UnitCreatureType, unit)
+    if ok and A.Access.Readable(id) and type(id) == "number" and id > 0 and id % 1 == 0 then
+        return id == TOTEM_TYPE_ID
+    end
+end
+
+-- An exposed plate stores true when settled, or the time of its only retry.
+-- Never carry a result across nameplate lifetimes.
+local function admitPlate(unit)
+    local totem = isTotem(unit)
+    if totem then return end
+    local retryAt = totem == nil and (Runtime.lastRefresh + Runtime.elapsed + RECOVERY_INTERVAL)
+    Runtime.exposed[unit] = retryAt or true
+    return true
+end
+
 function Runtime.Discover()
     local plates = A.Access.Read(C_NamePlate and C_NamePlate.GetNamePlates)
     if type(plates) ~= "table" then return end
     for _, plate in pairs(plates) do
         local ok, unit = pcall(readPlateUnit, plate)
-        if ok and isNameplate(unit) then Runtime.exposed[unit] = true end
+        if ok and isNameplate(unit) and not Runtime.exposed[unit] then admitPlate(unit) end
     end
 end
 
@@ -97,7 +119,7 @@ local function drainQueuedPlates(retired)
         local unit = Runtime.pendingPlates[i]
         Runtime.pendingPlates[i] = nil
         Runtime.queued[unit] = nil
-        if unit ~= retired then updateEnemy(unit) end
+        if unit ~= retired and Runtime.exposed[unit] then updateEnemy(unit) end
     end
 end
 
@@ -106,8 +128,8 @@ local function changePlate(unit, added)
     local entry = Runtime.model.entries[unit]
     if entry and entry.slot then View.ClearRow(View.rows[entry.slot]) end
     Model.Remove(Runtime.model, unit)
-    Runtime.exposed[unit] = added or nil
-    if added then updateEnemy(unit, "added") end
+    Runtime.exposed[unit] = nil
+    if added and admitPlate(unit) then updateEnemy(unit, "added") end
     syncRows()
     updateMarkersAndFooter()
 end
@@ -137,8 +159,15 @@ local function queueUnitUpdate(event, unit)
 end
 
 local function refreshExposed(skipVisible)
-    for unit in pairs(Runtime.exposed) do
-        if not Runtime.queued[unit] and not (skipVisible and isVisible(unit)) then
+    for unit, state in pairs(Runtime.exposed) do
+        -- Check queued plates too, before draining their events. A late
+        -- confirmation frees the slot for syncRows in this same refresh.
+        if not skipVisible and state ~= true and state <= Runtime.lastRefresh then
+            state = not isTotem(unit)
+            Runtime.exposed[unit] = state or nil
+            if not state then Model.Remove(Runtime.model, unit) end
+        end
+        if state and not Runtime.queued[unit] and not (skipVisible and isVisible(unit)) then
             updateEnemy(unit)
         end
     end
@@ -153,6 +182,7 @@ end
 function Runtime.Refresh()
     if not isLive() then return end
     Runtime.pending = nil
+    Runtime.lastRefresh = Runtime.lastRefresh + Runtime.elapsed
     Runtime.elapsed = 0
     refreshExposed(false)
     finishRefresh(true)

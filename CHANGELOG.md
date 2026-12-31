@@ -1,5 +1,7 @@
 ## Unreleased - 2026-12-31
 
+- Skip confirmed totems in the tank threat stack. Keep tracking enemies when WoW hides their creature type.
+
 - Separate threat event handling, row assignment and display updates for easier maintenance.
 
 - Keep newly engaged enemies in order when all eight rows are occupied and fill vacancies during the same update.

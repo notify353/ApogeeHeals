@@ -1,7 +1,14 @@
 local Mock = dofile("tests/mock.lua")
+local originalCreatureType = UnitCreatureType
 local function setup(saved, useDefaults)
     if saved == nil and not useDefaults then saved = {version=3,threatEnabled=true} end
     local m = Mock.New()
+    m.typeReads = 0
+    UnitCreatureType = function(unit)
+        m.typeReads = m.typeReads + 1
+        if m.typeError then error("unavailable") end
+        return m.typeName, m.units[unit].typeID
+    end
     m.threatReads, m.leadReads, m.pairReads = 0, 0, 0
     UnitDetailedThreatSituation = function(player, unit)
         assert(player == "player"); m.threatReads = m.threatReads + 1
@@ -28,9 +35,9 @@ local function setup(saved, useDefaults)
     C_NamePlate = {GetNamePlates=function() return m.plates or {} end}
     local a=m.Load(); ApogeeHealsDB=saved
     m.Event("ADDON_LOADED", "ApogeeHeals"); m.Flush()
-    function m.Mob(index, tanking, status, lead)
+    function m.Mob(index, tanking, status, lead, typeID)
         local token = "nameplate" .. index
-        m.units[token] = {name="Mob " .. index, hostile=true, tanking=tanking, threatStatus=status,
+        m.units[token] = {name="Mob " .. index, typeID=typeID, hostile=true, tanking=tanking, threatStatus=status,
             lead=lead, leadPercent=150, health=50, maxHealth=100, power=0, maxPower=0, kind=0, auras={}}
         m.Event("NAME_PLATE_UNIT_ADDED", token); return token
     end
@@ -322,10 +329,10 @@ local function replay(n)
     count(v.footer,"SetText")
     local function report(tag)
         print("threat replay",n,tag,m.threatReads,m.leadReads,paints,writes)
-        assert(m.threatReads==m.leadReads)
+        assert(m.threatReads==m.leadReads and m.typeReads==n)
         m.threatReads,m.leadReads,m.pairReads,paints,writes=0,0,0,0,0
     end
-    for i=1,n do m.Mob(i,true,3,0) end
+    for i=1,n do m.Mob(i,true,3,0,7) end
     assert(m.threatReads==n and paints==8)
     report("add")
     for i=1,8 do
@@ -451,3 +458,66 @@ assert(v.rows[7].unit=="nameplate10" and v.rows[2].unit=="nameplate9")
 assert(r.pending and not next(r.queued) and not next(r.pendingPlates))
 r.frame.scripts.OnUpdate(r.frame,0.01)
 assert(v.rows[7].notice.text=="LOST" and v.footer.text=="+1 more")
+
+-- Filter by public type ID, regardless of language, both on add and discovery.
+m,a,r,v=setup()
+m.typeName="Tótem"
+unit=m.Mob(1,true,3,0,11)
+m.Target(unit)
+m.Event("UNIT_THREAT_LIST_UPDATE",unit)
+assert(not r.pending and not r.exposed[unit] and not v.rows[1].unit)
+r.frame.scripts.OnUpdate(r.frame,0.2)
+assert(m.typeReads==1 and m.threatReads==0 and m.leadReads==0)
+r.SetEnabled(false)
+m.plates={{IsForbidden=function() return false end, GetUnit=function() return unit end}}
+r.SetEnabled(true)
+assert(m.typeReads==2 and m.threatReads==0 and r.model.count==0)
+
+-- Reusing the same token must retire its old occupant in either direction.
+m.typeName="Totem"
+m.Mob(1,true,3,0,12)
+m.Target(unit)
+assert(v.rows[1].unit==unit and v.rows[1].selection.alpha==1)
+m.Mob(1,true,3,0,11)
+assert(not v.rows[1].unit and v.rows[1].selection.alpha==0 and m.threatReads==1)
+
+-- Both a visible and a queued totem become identifiable on the same pass.
+m,a,r,v=setup()
+for i=1,7 do m.Mob(i,true,3,0,7) end
+local eighth=m.Mob(8,true,3,0,m.Secret())
+ninth=m.Mob(9,true,3,0)
+local tenth=m.Mob(10,true,3,0,8)
+assert(v.rows[8].unit==eighth and r.model.count==10)
+m.units[eighth].typeID=11; m.units[ninth].typeID=11
+r.Refresh()
+assert(m.typeReads==10 and v.rows[8].unit==eighth)
+m.Event("UNIT_FLAGS",ninth)
+assert(r.queued[ninth])
+r.frame.scripts.OnUpdate(r.frame,0.1)
+assert(m.typeReads==12 and r.model.count==8 and v.rows[8].unit==tenth)
+assert(not r.exposed[eighth] and not r.exposed[ninth] and not r.queued[ninth])
+for i=1,7 do assert(v.rows[i].unit=="nameplate"..i) end
+reads=m.threatReads
+r.frame.scripts.OnUpdate(r.frame,0.1)
+assert(m.threatReads==reads+8 and m.typeReads==12)
+
+-- Repeated full refreshes cannot spend the retry early or delay it forever.
+m,a,r,v=setup()
+m.typeError=true
+unit=m.Mob(1,true,3,0,11)
+m.typeError=false
+for i=1,5 do
+    m.Event("UNIT_THREAT_LIST_UPDATE",unit)
+    r.frame.scripts.OnUpdate(r.frame,0.021)
+    assert(m.typeReads==(i<5 and 1 or 2))
+end
+assert(r.model.count==0)
+unit=m.Mob(1,true,3,0,m.Secret())
+for i=1,3 do r.frame.scripts.OnUpdate(r.frame,0.11) end
+assert(m.typeReads==4 and v.rows[1].unit==unit)
+UnitCreatureType=nil
+m.Mob(2,true,3,0,11)
+r.frame.scripts.OnUpdate(r.frame,0.11)
+assert(r.model.count==2)
+UnitCreatureType=originalCreatureType
+print("PASS totem filtering: discovery, reuse, delayed removal, stable slots, bounded reads and unknown types")
