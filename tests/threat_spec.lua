@@ -399,3 +399,37 @@ m.Mob(4,false,0,3)
 r.frame.scripts.OnUpdate(r.frame,0.01)
 assert(v.rows[4].selection.alpha==0 and v.rows[4].background.color[4]==0)
 assert(v.rows[4].notice.text=="LOST")
+
+-- A full stack must still register a newly engaged plate before later adds.
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+local ninth=m.Mob(9,nil,nil,nil)
+assert(not r.model.entries[ninth])
+m.units[ninth].tanking=false
+m.units[ninth].threatStatus=0
+reads=m.threatReads
+for i=1,100 do m.Event("UNIT_THREAT_LIST_UPDATE",ninth) end
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(m.threatReads==reads+9 and v.footer.text=="+1 more")
+m.Mob(10,true,3,0)
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate2")
+assert(v.rows[2].unit==ninth and v.rows[2].notice.text=="LOST")
+
+-- An event must not follow a recycled token into a later lifetime.
+m.Event("UNIT_FLAGS","nameplate10")
+m.Event("NAME_PLATE_UNIT_REMOVED","nameplate10")
+m.Mob(10,true,3,0)
+reads=m.threatReads
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(m.threatReads==reads+8)
+
+-- A visible enemy dies in the same pass that another becomes eligible.
+m,a,r,v=setup()
+for i=1,8 do m.Mob(i,true,3,0) end
+ninth=m.Mob(9,nil,nil,nil)
+m.units[ninth].threatStatus=3
+m.units[ninth].tanking=true
+m.units.nameplate5.dead=true
+m.Event("UNIT_THREAT_SITUATION_UPDATE","player")
+r.frame.scripts.OnUpdate(r.frame,0.01)
+assert(v.rows[5].unit==ninth and r.model.count==8)
