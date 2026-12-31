@@ -59,6 +59,14 @@ local row=A.ThreatView.rows[1]
 assert(row.demoIcons[1].shown and row.demoFrames[1].shown and row.demoCount.text=="3",
     "Own live Era Sunder must render stacks without native containers")
 assert(row.demoIcons[2].shown and row.demoIcons[3].shown and not row.debuffContainers)
+local setCount, setIcon = row.demoCount.SetText, row.demoIcons[1].SetShown
+local stableWrites = 0
+row.demoCount.SetText=function(...) stableWrites=stableWrites+1; return setCount(...) end
+row.demoIcons[1].SetShown=function(...) stableWrites=stableWrites+1; return setIcon(...) end
+local beforeScan = auraReads
+A.Threat.Refresh()
+assert(stableWrites==0 and auraReads>beforeScan)
+row.demoCount.SetText, row.demoIcons[1].SetShown = setCount, setIcon
 local create=CreateFrame
 CreateFrame=function(...) assert(not M.combat,"No frame creation during combat");return create(...) end
 M.combat=true

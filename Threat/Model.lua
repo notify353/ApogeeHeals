@@ -81,12 +81,11 @@ end
 
 -- Native containers own aura enumeration, filtering and stack text. No Lua scans.
 function M.PaintDebuffs(row, unit)
-    if row.debuffUnit == unit then return end
-    if row.debuffContainers then
-        for _,container in ipairs(row.debuffContainers) do
-            container:SetUnit(unit); container:SetEnabled(true)
-        end
-        row.debuffUnit = unit
+    -- Rows start clear. Leave unbound rows eligible for post-combat setup.
+    if not row.debuffContainers or row.debuffUnit == unit then return end
+    for _,container in ipairs(row.debuffContainers) do
+        container:SetUnit(unit); container:SetEnabled(true)
     end
+    row.debuffUnit = unit
     for _,label in ipairs(row.debuffs) do label:SetText(""); label:Hide() end
 end

@@ -217,7 +217,7 @@ end
 function V.ClearRow(row)
     if row.cleared and not row.debuffUnit then return end
     for _,container in ipairs(row.debuffContainers or {}) do container:SetEnabled(false) end
-    row.debuffUnit = nil; row.cleared = true
+    row.debuffUnit = nil; row.eraIcons = nil; row.cleared = true
     for _,label in ipairs(row.debuffs) do label:SetText(""); label:Hide() end
     for _,icon in ipairs(row.demoIcons) do icon:Hide() end
     for _,frame in ipairs(row.demoFrames) do frame:Hide() end

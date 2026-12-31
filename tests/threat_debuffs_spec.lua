@@ -22,6 +22,11 @@ CreateFrame=function(kind,name,parent,template)
     end
     return frame
 end
+m.combat=true
+v.PrepareDebuffs()
+a.ThreatModel.PaintDebuffs(v.rows[1],"nameplate7")
+assert(not v.rows[1].debuffUnit and #containers==0)
+m.combat=false
 v.PrepareDebuffs(); assert(#containers==24 and #buttons==24)
 v.PrepareDebuffs(); assert(#containers==24)
 for i,c in ipairs(containers) do
