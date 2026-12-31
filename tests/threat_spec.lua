@@ -53,8 +53,9 @@ local row=v.rows[1]
 assert(#v.rows==8 and v.gates==nil and not row.protected and next(row.attributes)==nil)
 assert(row.left.reverseFill and not row.right.reverseFill and row.left.width==row.right.width)
 assert(row.left.height==7 and row.height==7)
+assert(row.stripTrack.width==row.right.width and math.abs(row.stripTrack.height*v.root.scale-5)<0.01)
 for _,strip in ipairs({row.health,row.cast}) do
-    assert(strip.width==row.right.width and math.abs(strip.height*2.6-2)<0.01)
+    assert(strip.width==row.right.width and math.abs(strip.height*v.root.scale-4)<0.01)
     assert(strip.point[1]=="BOTTOMRIGHT" and not strip.reverseFill and not strip.mouse)
     assert(not strip.scripts.OnUpdate)
 end
