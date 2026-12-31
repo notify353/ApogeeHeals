@@ -1,5 +1,7 @@
 ## Unreleased - 2026-12-31
 
+- Increase the tank HUD health and cast bars from 2 px to 4 px while keeping the same row height.
+
 - Recover late spell starts and recognize casts with a hidden name and missing cast ID. Keep other events working if one registration fails. Simplify row cleanup and initialize static demo elements once.
 
 - Show enemy health on the right half of each tank threat row. Timed casts and channels temporarily replace the cyan health line with amber progress.

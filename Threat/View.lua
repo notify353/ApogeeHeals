@@ -4,6 +4,7 @@ A.ThreatView = V
 local MAX_ROWS = A.ThreatModel.MAX_ROWS
 local width, rowHeight, header = 56, 7.5, 0
 local hudScale = S.scale * 1.3
+local stripHeight = 4 / hudScale
 local castColor = {1, 180/255, 70/255, 1}
 local warnings = {
     lead={"LEAD", 0.28,0.74,0.46}, weak={"WEAK LEAD", 0.90,0.74,0.22},
@@ -109,12 +110,12 @@ end
 local function createStrip(row, overlay)
     local track = overlay:CreateTexture(nil,"OVERLAY")
     track:SetPoint("BOTTOMRIGHT",overlay,"BOTTOMRIGHT",0,0)
-    track:SetSize(width/2,3/hudScale)
+    track:SetSize(width/2, stripHeight + 1 / hudScale) -- Keep the 1 px separator above the fill.
     track:SetColorTexture(11/255,20/255,28/255,1)
     track:SetAlpha(0)
     row.stripTrack = track
-    row.health = bar(overlay,width/2,2/hudScale,"BOTTOMRIGHT",0,0)
-    row.cast = bar(overlay,width/2,2/hudScale,"BOTTOMRIGHT",0,0)
+    row.health = bar(overlay,width/2,stripHeight,"BOTTOMRIGHT",0,0)
+    row.cast = bar(overlay,width/2,stripHeight,"BOTTOMRIGHT",0,0)
     row.health:SetStatusBarColor(163/255,230/255,244/255,1)
     row.cast:SetStatusBarColor(unpack(castColor))
     row.health:SetAlpha(0)
